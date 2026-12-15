@@ -1,0 +1,334 @@
+<!DOCTYPE html><html lang="es"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Telmovil &mdash; Tecnolog&iacute;a que te acompa&ntilde;a cada d&iacute;a</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script src="./tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&amp;family=Mulish:wght@700;800&amp;family=Source+Code+Pro:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased selection:bg-lime-accent selection:text-on-lime-accent">
+  <div class="min-h-[1024px] flex flex-col justify-between relative overflow-x-hidden bg-gradient-to-b from-light-surface-container-low via-light-surface to-light-surface-container-low" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Atmospheric Background Blur Orbs -->
+    <div aria-hidden="true" class="pointer-events-none absolute -top-24 -left-24 w-96 h-96 rounded-full bg-hero-periwinkle/20 blur-3xl"></div>
+    <div aria-hidden="true" class="pointer-events-none absolute top-16 -right-20 w-[34rem] h-[34rem] rounded-full bg-hero-periwinkle/30 blur-3xl"></div>
+    <div aria-hidden="true" class="pointer-events-none absolute top-64 left-1/3 w-80 h-80 rounded-full bg-light-primary-container/15 blur-3xl"></div>
+
+    <!-- Top Navigation -->
+    <header class="relative z-10 w-full max-w-7xl mx-auto px-gutter-lg md:px-page-margin pt-6 pb-4 flex items-center justify-between gap-6">
+      <a href="#top" class="inline-flex items-center gap-2.5 text-light-on-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary rounded-sm">
+        <svg class="w-7 h-7 text-light-on-surface shrink-0" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+          <path d="M5 5L12.5 14L5 23" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"></path>
+          <path d="M23 5L15.5 14L23 23" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"></path>
+        </svg>
+        <span class="font-display text-headline-sm tracking-wider uppercase text-light-on-surface" data-design-text-token="headline-sm">TELMOVIL<sup class="text-label-sm ml-0.5">®</sup></span>
+      </a>
+
+      <nav aria-label="Navegaci&oacute;n principal" class="hidden md:flex items-center gap-8">
+        <a href="#products" class="font-body text-title-sm text-black hover:text-light-primary transition-colors duration-state-change" data-design-text-token="title-sm">Productos</a>
+        <a href="#features" class="font-body text-title-sm text-black hover:text-light-primary transition-colors duration-state-change" data-design-text-token="title-sm">Soluciones</a>
+        <a href="./store.html" class="font-body text-title-sm text-black hover:text-light-primary transition-colors duration-state-change" data-design-text-token="title-sm">Tienda</a>
+        <a href="#upgrade" class="font-body text-title-sm text-black hover:text-light-primary transition-colors duration-state-change" data-design-text-token="title-sm">Ayuda</a>
+      </nav>
+
+      <!-- COMPONENT: button-with-icon -->
+      <a href="#products" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="inline-flex items-center gap-3 rounded-full bg-light-surface-container-lowest/80 backdrop-blur-md border border-light-outline-variant text-light-on-surface pl-5 pr-1.5 py-1.5 font-label text-label-lg transition-colors duration-state-change ease-state-change-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary shrink-0">
+        <span data-design-text-token="label-lg">Comprar ahora</span>
+        <span class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-lime-accent text-on-lime-accent" aria-hidden="true">
+          <span class="material-symbols-outlined text-body-lg transition-colors duration-300 ease-in-out">north_east</span>
+        </span>
+      </a>
+    </header>
+
+    <main id="top" class="relative z-10 flex-1 flex flex-col gap-section pb-12">
+
+      <!-- Hero Section -->
+      <section class="w-full max-w-7xl mx-auto px-gutter-lg md:px-page-margin pt-4 md:pt-8">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+
+          <!-- Left Floating Icon Rail -->
+          <aside class="hidden lg:flex lg:col-span-1 justify-start">
+            <nav aria-label="Accesos r&aacute;pidos" class="relative flex flex-col items-center gap-3 p-2 rounded-full bg-light-surface-container-lowest/80 backdrop-blur-md border border-light-outline-variant/40 shadow-sm">
+              <div class="nav-indicator absolute top-0 left-0 w-10 h-10 bg-on-lime-accent rounded-full transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] pointer-events-none z-0"></div>
+              <a href="#top" aria-label="Inicio" class="w-10 h-10 rounded-full text-black inline-flex items-center justify-center relative z-10 transition-transform duration-state-change hover:scale-105">
+                <span class="material-symbols-outlined text-title-md transition-colors duration-300 ease-in-out" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">home</span>
+              </a>
+              <a href="#features" aria-label="Caracter&iacute;sticas" class="w-10 h-10 rounded-full text-black inline-flex items-center justify-center relative z-10 transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-title-md transition-colors duration-300 ease-in-out" aria-hidden="true">grid_view</span>
+              </a>
+              <a href="#products" aria-label="Productos" class="w-10 h-10 rounded-full text-black inline-flex items-center justify-center relative z-10 transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-title-md transition-colors duration-300 ease-in-out" aria-hidden="true">inventory_2</span>
+              </a>
+              <a href="#stats" aria-label="Ayuda" class="w-10 h-10 rounded-full text-black inline-flex items-center justify-center relative z-10 transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-title-md transition-colors duration-300 ease-in-out" aria-hidden="true">headset_mic</span>
+              </a>
+              <a href="#upgrade" aria-label="Cuenta" class="w-10 h-10 rounded-full text-black inline-flex items-center justify-center relative z-10 transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-title-md transition-colors duration-300 ease-in-out" aria-hidden="true">person</span>
+              </a>
+            </nav>
+          </aside>
+
+          <!-- Hero Copy -->
+          <div class="lg:col-span-5 flex flex-col items-start gap-6">
+            <div class="inline-flex items-center gap-2">
+              <span class="material-symbols-outlined text-title-md text-hero-periwinkle" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">bolt</span>
+              <span class="font-label text-label-md uppercase tracking-widest text-light-primary" data-design-text-token="label-md">TECNOLOG&Iacute;A DE &Uacute;LTIMA GENERACI&Oacute;N</span>
+            </div>
+
+            <!-- COMPONENT: typography-display -->
+            <h1 data-component-id="typography-display" data-component-type="typography" data-component-variant="display" data-design-text-token="display-xl" class="font-display text-display-xl-mobile md:text-display-xl uppercase text-light-on-surface text-balance">
+              TECNOLOG&Iacute;A QUE <span class="text-hero-periwinkle block">TE IMPULSA</span> CADA D&Iacute;A
+            </h1>
+
+            <!-- COMPONENT: typography-body -->
+            <p data-component-id="typography-body" data-component-type="typography" data-component-variant="body" data-design-text-token="body-lg" class="font-body text-body-lg text-black max-w-sm text-pretty">
+              Inteligente, elegante y fluida. Descubre tecnolog&iacute;a que mejora tu d&iacute;a a d&iacute;a.
+            </p>
+
+            <!-- COMPONENT: button-primary -->
+            <a href="./store.html" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="inline-flex items-center gap-4 rounded-full bg-lime-accent text-on-lime-accent pl-6 pr-2 py-2 font-label text-label-lg uppercase tracking-wider transition-transform duration-state-change ease-state-change hover:scale-[1.02] focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary">
+              <span data-design-text-token="label-lg">EXPLORAR DISPOSITIVOS</span>
+              <span class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-on-lime-accent text-light-surface-container-lowest">
+                <span class="material-symbols-outlined text-title-md transition-colors duration-300 ease-in-out" aria-hidden="true">arrow_forward</span>
+              </span>
+            </a>
+          </div>
+
+          <!-- Hero Visual Composition -->
+          <div class="lg:col-span-6 relative flex items-center justify-center">
+            <div class="relative w-full max-w-xl flex items-center justify-center">
+              <div aria-hidden="true" class="absolute w-96 h-96 rounded-full bg-hero-periwinkle/35 blur-3xl pointer-events-none"></div>
+              <div class="relative w-80 h-80 md:w-96 md:h-96 rounded-full bg-hero-periwinkle/20 pointer-events-none"></div>
+              <img src="./assets/hero-products.png" alt="Composici&oacute;n de una laptop insignia Telmovil, aud&iacute;fonos inal&aacute;mbricos, reloj inteligente y tel&eacute;fono" class="absolute inset-0 w-full h-full object-contain scale-110 pointer-events-none">
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- Built For The Future Dark Panel -->
+      <section id="features" class="w-full max-w-7xl mx-auto px-gutter-lg md:px-page-margin">
+        <div class="rounded-xl bg-dark-panel text-on-dark-panel p-8 md:p-10 flex flex-col gap-8">
+          <span class="font-label text-label-md uppercase tracking-widest text-dark-panel-muted" data-design-text-token="label-md">DISE&Ntilde;ADO PARA EL FUTURO</span>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-0 lg:divide-x lg:divide-dark-outline-variant/40">
+            <div class="lg:pr-6 flex flex-col gap-3">
+              <span class="material-symbols-outlined text-headline-md text-lime-accent" aria-hidden="true">deployed_code</span>
+              <h2 class="font-headline text-title-md uppercase text-on-dark-panel" data-design-text-token="title-md">DISE&Ntilde;O INNOVADOR</h2>
+              <p class="font-body text-body-sm text-dark-panel-muted text-pretty" data-design-text-token="body-sm">Dise&ntilde;ado con precisi&oacute;n y pensando en el futuro.</p>
+            </div>
+
+            <div class="lg:px-6 flex flex-col gap-3">
+              <span class="material-symbols-outlined text-headline-md text-lime-accent" aria-hidden="true">bolt</span>
+              <h2 class="font-headline text-title-md uppercase text-on-dark-panel" data-design-text-token="title-md">ALTO RENDIMIENTO</h2>
+              <p class="font-body text-body-sm text-dark-panel-muted text-pretty" data-design-text-token="body-sm">Tecnolog&iacute;a r&aacute;pida y eficiente en la que puedes confiar.</p>
+            </div>
+
+            <div class="lg:px-6 flex flex-col gap-3">
+              <span class="material-symbols-outlined text-headline-md text-lime-accent" aria-hidden="true">wifi_tethering</span>
+              <h2 class="font-headline text-title-md uppercase text-on-dark-panel" data-design-text-token="title-md">CONECTIVIDAD SIN INTERRUPCIONES</h2>
+              <p class="font-body text-body-sm text-dark-panel-muted text-pretty" data-design-text-token="body-sm">Con&eacute;ctate f&aacute;cilmente donde quieras y cuando quieras.</p>
+            </div>
+
+            <div class="lg:pl-6 flex flex-col gap-3">
+              <span class="material-symbols-outlined text-headline-md text-lime-accent" aria-hidden="true">verified_user</span>
+              <h2 class="font-headline text-title-md uppercase text-on-dark-panel" data-design-text-token="title-md">SEGURIDAD INTEGRADA</h2>
+              <p class="font-body text-body-sm text-dark-panel-muted text-pretty" data-design-text-token="body-sm">Protecci&oacute;n avanzada para tus datos y dispositivos.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Explore Our Top Picks -->
+      <section id="products" class="w-full max-w-7xl mx-auto px-gutter-lg md:px-page-margin">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+
+          <!-- Section Header & Carousel Controls -->
+          <div class="lg:col-span-3 flex flex-col justify-between gap-8 h-full py-2">
+            <div class="flex flex-col gap-4">
+              <h2 class="font-headline text-headline-md uppercase text-light-on-surface text-balance" data-design-text-token="headline-md">DESCUBRE NUESTROS FAVORITOS</h2>
+              <div class="w-8 h-0.5 bg-hero-periwinkle rounded-full"></div>
+            </div>
+
+            <div class="flex items-center gap-3">
+              <!-- COMPONENT: button-icon -->
+              <button id="carousel-prev" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Producto anterior" class="inline-flex items-center justify-center w-11 h-11 rounded-full bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface transition-transform duration-state-change ease-state-change hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary">
+                <span class="material-symbols-outlined text-title-md transition-colors duration-300 ease-in-out" aria-hidden="true">chevron_left</span>
+              </button>
+
+              <!-- COMPONENT: button-icon -->
+              <button id="carousel-next" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Producto siguiente" class="inline-flex items-center justify-center w-11 h-11 rounded-full bg-on-lime-accent text-light-surface-container-lowest transition-transform duration-state-change ease-state-change hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary">
+                <span class="material-symbols-outlined text-title-md transition-colors duration-300 ease-in-out" aria-hidden="true">chevron_right</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 4-Column Product Grid -->
+          <div id="product-grid" class="lg:col-span-9 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 items-stretch">
+
+            <!-- COMPONENT: card-elevated -->
+            <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="product-card h-full rounded-lg bg-light-surface-container-high p-4 flex flex-col justify-between gap-4 transition-transform duration-state-change ease-state-change hover:-translate-y-1">
+              <div class="aspect-square w-full rounded-md bg-light-surface-container-low overflow-hidden flex items-center justify-center">
+                <img src="./img/811DcpAxJeL._AC_UF1000,1000_QL80_.jpg" alt="Tel&eacute;fono proyector W&amp;O con Android 14" class="w-full h-full object-cover">
+              </div>
+              <div class="flex items-end justify-between gap-2">
+                <div>
+                  <h3 class="font-body text-title-sm text-light-on-surface" data-design-text-token="title-sm">Tel&eacute;fono proyector W&amp;O</h3>
+                  <p class="font-headline text-title-md text-light-on-surface tabular-nums" data-design-text-token="title-md">$129</p>
+                </div>
+                <a href="#upgrade" aria-label="Ver tel&eacute;fono proyector W&amp;O" class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-lime-accent text-on-lime-accent shrink-0 transition-transform duration-state-change hover:scale-105">
+                  <span class="material-symbols-outlined text-body-md" aria-hidden="true">arrow_forward</span>
+                </a>
+              </div>
+            </article>
+
+            <!-- COMPONENT: card-elevated -->
+            <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="product-card h-full rounded-lg bg-light-surface-container-high p-4 flex flex-col justify-between gap-4 transition-transform duration-state-change ease-state-change hover:-translate-y-1">
+              <div class="aspect-square w-full rounded-md bg-light-surface-container-low overflow-hidden flex items-center justify-center">
+                <img src="./img/9e47640fa478920ec200478368a3.jpg" alt="Tel&eacute;fono Xiaomi Redmi 17" class="w-full h-full object-cover">
+              </div>
+              <div class="flex items-end justify-between gap-2">
+                <div>
+                  <h3 class="font-body text-title-sm text-light-on-surface" data-design-text-token="title-sm">Redmi 17</h3>
+                  <p class="font-headline text-title-md text-light-on-surface tabular-nums" data-design-text-token="title-md">$199</p>
+                </div>
+                <a href="#upgrade" aria-label="Ver Redmi 17" class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-lime-accent text-on-lime-accent shrink-0 transition-transform duration-state-change hover:scale-105">
+                  <span class="material-symbols-outlined text-body-md" aria-hidden="true">arrow_forward</span>
+                </a>
+              </div>
+            </article>
+
+            <!-- COMPONENT: card-elevated -->
+            <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="product-card h-full rounded-lg bg-light-surface-container-high p-4 flex flex-col justify-between gap-4 transition-transform duration-state-change ease-state-change hover:-translate-y-1">
+              <div class="aspect-square w-full rounded-md bg-light-surface-container-low overflow-hidden flex items-center justify-center">
+                <img src="./img/images%20(1).jpg" alt="Tel&eacute;fono Google Pixel" class="w-full h-full object-cover">
+              </div>
+              <div class="flex items-end justify-between gap-2">
+                <div>
+                  <h3 class="font-body text-title-sm text-light-on-surface" data-design-text-token="title-sm">Google Pixel</h3>
+                  <p class="font-headline text-title-md text-light-on-surface tabular-nums" data-design-text-token="title-md">$999</p>
+                </div>
+                <a href="#upgrade" aria-label="Ver Google Pixel" class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-lime-accent text-on-lime-accent shrink-0 transition-transform duration-state-change hover:scale-105">
+                  <span class="material-symbols-outlined text-body-md" aria-hidden="true">arrow_forward</span>
+                </a>
+              </div>
+            </article>
+
+            <!-- COMPONENT: card-elevated -->
+            <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="product-card h-full rounded-lg bg-light-surface-container-high p-4 flex flex-col justify-between gap-4 transition-transform duration-state-change ease-state-change hover:-translate-y-1">
+              <div class="aspect-square w-full rounded-md bg-light-surface-container-low overflow-hidden flex items-center justify-center">
+                <img src="./img/images%20(2).jpg" alt="Tel&eacute;fono Xiaomi 18 Pro" class="w-full h-full object-cover">
+              </div>
+              <div class="flex items-end justify-between gap-2">
+                <div>
+                  <h3 class="font-body text-title-sm text-light-on-surface" data-design-text-token="title-sm">Xiaomi 18 Pro</h3>
+                  <p class="font-headline text-title-md text-light-on-surface tabular-nums" data-design-text-token="title-md">$799</p>
+                </div>
+                <a href="#upgrade" aria-label="Ver Xiaomi 18 Pro" class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-lime-accent text-on-lime-accent shrink-0 transition-transform duration-state-change hover:scale-105">
+                  <span class="material-symbols-outlined text-body-md" aria-hidden="true">arrow_forward</span>
+                </a>
+              </div>
+            </article>
+
+          </div>
+        </div>
+      </section>
+
+      <!-- Metrics / Stats Bar -->
+      <section id="stats" class="w-full max-w-7xl mx-auto px-gutter-lg md:px-page-margin">
+        <div class="rounded-xl bg-gradient-to-r from-light-primary-container to-light-primary text-light-on-primary px-8 py-7">
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-0 lg:divide-x lg:divide-light-on-primary/25">
+            <div class="flex items-center gap-4 lg:pr-6">
+              <span class="material-symbols-outlined text-headline-lg text-light-on-primary shrink-0" aria-hidden="true">inventory_2</span>
+              <div>
+                <p class="font-headline text-headline-md tabular-nums text-light-on-primary" data-design-text-token="headline-md">120+</p>
+                <p class="font-body text-body-sm text-light-on-primary" data-design-text-token="body-sm">Productos pr&eacute;mium</p>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-4 lg:px-6">
+              <span class="material-symbols-outlined text-headline-lg text-light-on-primary shrink-0" aria-hidden="true">groups</span>
+              <div>
+                <p class="font-headline text-headline-md tabular-nums text-light-on-primary" data-design-text-token="headline-md">2.5M+</p>
+                <p class="font-body text-body-sm text-light-on-primary" data-design-text-token="body-sm">Clientes satisfechos</p>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-4 lg:px-6">
+              <span class="material-symbols-outlined text-headline-lg text-light-on-primary shrink-0" aria-hidden="true">workspace_premium</span>
+              <div>
+                <p class="font-headline text-headline-md tabular-nums text-light-on-primary" data-design-text-token="headline-md">98%</p>
+                <p class="font-body text-body-sm text-light-on-primary" data-design-text-token="body-sm">&Iacute;ndice de satisfacci&oacute;n</p>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-4 lg:pl-6">
+              <span class="material-symbols-outlined text-headline-lg text-light-on-primary shrink-0" aria-hidden="true">support_agent</span>
+              <div>
+                <p class="font-headline text-headline-md tabular-nums text-light-on-primary" data-design-text-token="headline-md">24/7</p>
+                <p class="font-body text-body-sm text-light-on-primary" data-design-text-token="body-sm">Asistencia experta</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Footer Testimonial & Upgrade CTA Banner -->
+    <footer id="upgrade" class="w-full bg-dark-panel text-on-dark-panel">
+      <div class="w-full max-w-7xl mx-auto px-gutter-lg md:px-page-margin py-10 md:py-0 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+
+        <!-- Left Portrait -->
+        <div class="lg:col-span-4 relative flex items-end justify-center lg:justify-start overflow-hidden pt-4">
+          <div aria-hidden="true" class="pointer-events-none absolute -bottom-8 left-8 w-56 h-56 rounded-full bg-hero-periwinkle/35 blur-3xl"></div>
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrCobZmpKDA4nS-Y5WesowyhiraoPvzVaAAUzZkkX-zc9OBRmkwEdO4AHj8PaW4Nz-WbozqysGyHxtlcoJSblkaXIn9Pwx73DW9vUZSZSHo24Z3uAK8C6nSB4pdK1XcOxzUzfwLlNHkS1ZapDVm8iL5mnPk3P_Q-AE3V5iaSt9DsSNp4zCsvIE4jbYwh4udO1mLI0QilvoNIFcMZkRZluXQYkA-mMIVoqA-zoCV1z1CKArbL9vOqeU83o_ZIc8Y" alt="Daniel K., entusiasta de la tecnolog&iacute;a, usando un visor de realidad virtual Telmovil" class="relative z-10 w-72 md:w-80 h-72 object-contain object-bottom">
+        </div>
+
+        <!-- Center Quote -->
+        <div class="lg:col-span-4 flex flex-col gap-4 py-4">
+          <span class="material-symbols-outlined text-display-lg text-lime-accent" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">format_quote</span>
+          <blockquote class="font-body text-headline-sm text-on-dark-panel text-pretty" data-design-text-token="headline-sm">
+            Telmovil ofrece mucho m&aacute;s que dispositivos: ofrece experiencias.
+          </blockquote>
+          <div>
+            <p class="font-label text-title-sm text-on-dark-panel" data-design-text-token="title-sm">— Daniel K.</p>
+            <p class="font-body text-body-sm text-dark-panel-muted" data-design-text-token="body-sm">Entusiasta de la tecnolog&iacute;a</p>
+          </div>
+        </div>
+
+        <!-- Right Upgrade Card -->
+        <div class="lg:col-span-4 py-4">
+          <!-- COMPONENT: card-action -->
+          <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="rounded-lg bg-dark-panel border border-hero-periwinkle/50 p-7 flex flex-col gap-4">
+            <header>
+              <h2 class="font-headline text-headline-sm text-on-dark-panel uppercase text-balance" data-design-text-token="headline-sm">&iquest;LISTO PARA RENOVAR TU TECNOLOG&Iacute;A?</h2>
+            </header>
+            <div>
+              <p class="font-body text-body-sm text-dark-panel-muted text-pretty" data-design-text-token="body-sm">&Uacute;nete a quienes conf&iacute;an en Telmovil por su calidad, innovaci&oacute;n y estilo.</p>
+            </div>
+            <footer>
+              <!-- COMPONENT: button-primary -->
+              <a href="#products" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="inline-flex items-center gap-3 rounded-full bg-lime-accent text-on-lime-accent pl-5 pr-1.5 py-1.5 font-label text-label-md uppercase tracking-wider transition-transform duration-state-change ease-state-change hover:scale-[1.02] focus-visible:outline focus-visible:outline-2 focus-visible:outline-lime-accent">
+                <span data-design-text-token="label-md">&Uacute;NETE A LA FAMILIA TELMOVIL</span>
+                <span class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-on-lime-accent text-light-surface-container-lowest">
+                  <span class="material-symbols-outlined text-body-md" aria-hidden="true">arrow_forward</span>
+                </span>
+              </a>
+            </footer>
+          </article>
+        </div>
+
+      </div>
+    </footer>
+
+  </div>
+
+  
+
+  
+
+  <script src="./app.js"></script>
+</body></html>

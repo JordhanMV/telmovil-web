@@ -1,0 +1,146 @@
+(function () {
+  const STORAGE_KEY = 'telmovil.catalog.products.v1';
+  const fallbackImages = [
+    './img/811DcpAxJeL._AC_UF1000,1000_QL80_.jpg',
+    './img/9e47640fa478920ec200478368a3.jpg',
+    './img/images%20(1).jpg',
+    './img/images%20(2).jpg'
+  ];
+
+  function fromDatabase(row) {
+    return {
+      id: row.id,
+      code: `TM-${String(row.id || '').slice(0, 6).toUpperCase()}`,
+      name: row.name,
+      category: row.category,
+      categoryKey: categoryKey(row.category),
+      price: Number(row.price),
+      stock: Number(row.stock),
+      image: row.image_url
+    };
+  }
+
+  async function getProducts() {
+    if (window.telmovilSupabase) {
+      const { data, error } = await window.telmovilSupabase
+        .from('products')
+        .select('id, name, category, price, stock, image_url, created_at')
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      return (data || []).map(fromDatabase);
+    }
+
+    try {
+      const products = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+      return Array.isArray(products) ? products : [];
+    } catch (error) {
+      console.error('No se pudo leer el catálogo guardado.', error);
+      return [];
+    }
+  }
+
+  async function saveProduct(product) {
+    if (window.telmovilSupabase) {
+      const bucket = window.telmovilSupabase.storage.from('product-images');
+      const imageResponse = await fetch(product.image);
+      if (!imageResponse.ok) throw new Error('No se pudo leer la imagen del producto.');
+      const imageBlob = await imageResponse.blob();
+      const imagePath = `${product.id}.jpg`;
+      const { error: uploadError } = await bucket.upload(imagePath, imageBlob, {
+        contentType: 'image/jpeg',
+        upsert: false
+      });
+      if (uploadError) throw uploadError;
+
+      const { data: imageData } = bucket.getPublicUrl(imagePath);
+      const { data, error } = await window.telmovilSupabase
+        .from('products')
+        .insert({
+          name: product.name,
+          category: product.category,
+          price: product.price,
+          stock: product.stock,
+          image_url: imageData.publicUrl
+        })
+        .select('id, name, category, price, stock, image_url, created_at')
+        .single();
+      if (error) throw error;
+      return fromDatabase(data);
+    }
+
+    const localProducts = await getProducts();
+    localProducts.push(product);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(localProducts));
+    return product;
+  }
+
+  function categoryKey(category) {
+    const value = String(category || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    if (value.includes('audio')) return 'audio';
+    if (value.includes('vestible') || value.includes('wearable')) return 'wearables';
+    if (value.includes('informatica') || value.includes('comput')) return 'computing';
+    if (value.includes('telefono') || value.includes('phone')) return 'phones';
+    if (value.includes('espacial') || value.includes('spatial') || value.includes('rv')) return 'spatial';
+    return 'computing';
+  }
+
+  function fallbackImage(category) {
+    const index = {
+      audio: 2,
+      wearables: 3,
+      computing: 0,
+      phones: 1,
+      spatial: 3
+    }[categoryKey(category)];
+    return fallbackImages[index];
+  }
+
+  function escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>"']/g, (character) => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;'
+    })[character]);
+  }
+
+  function prepareImage(file) {
+    if (!file) return Promise.resolve(null);
+    if (!file.type.startsWith('image/')) return Promise.reject(new Error('El archivo debe ser una imagen.'));
+    if (file.size > 5 * 1024 * 1024) return Promise.reject(new Error('La imagen debe pesar 5 MB o menos.'));
+
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('No se pudo leer la imagen.'));
+      reader.onload = () => {
+        const image = new Image();
+        image.onerror = () => reject(new Error('No se pudo procesar la imagen.'));
+        image.onload = () => {
+          const maxSide = 1000;
+          const scale = Math.min(1, maxSide / Math.max(image.width, image.height));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(image.width * scale));
+          canvas.height = Math.max(1, Math.round(image.height * scale));
+          const context = canvas.getContext('2d');
+          if (!context) return reject(new Error('No se pudo procesar la imagen.'));
+          context.fillStyle = '#ffffff';
+          context.fillRect(0, 0, canvas.width, canvas.height);
+          context.drawImage(image, 0, 0, canvas.width, canvas.height);
+
+          let quality = 0.78;
+          let dataUrl = canvas.toDataURL('image/jpeg', quality);
+          while (dataUrl.length > 650000 && quality > 0.4) {
+            quality -= 0.1;
+            dataUrl = canvas.toDataURL('image/jpeg', quality);
+          }
+          resolve(dataUrl);
+        };
+        image.src = String(reader.result);
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  window.TelmovilCatalog = { getProducts, saveProduct, categoryKey, fallbackImage, escapeHtml, prepareImage };
+})();
