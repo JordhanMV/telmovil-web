@@ -1,5 +1,5 @@
 (function () {
-  const allowedEmail = 'vasquezjordhan@gmail.com';
+  const ownerEmail = 'vasquezjordhan@gmail.com';
   const supabase = window.telmovilSupabase;
   const panel = document.getElementById('admin-login-panel');
   const form = document.getElementById('admin-login-form');
@@ -47,20 +47,31 @@
     return 'No se pudo iniciar sesi\u00f3n. Revisa tu conexi\u00f3n e int\u00e9ntalo de nuevo.';
   }
 
-  function applySession(session) {
+  async function applySession(session) {
     const email = session?.user?.email?.toLowerCase();
-    if (email !== allowedEmail) {
-      showLogin(email ? 'Esta cuenta no est\u00e1 autorizada para administrar la tienda.' : '');
-      if (email && supabase) window.setTimeout(() => supabase.auth.signOut(), 0);
+    if (!email) {
+      showLogin('');
       return;
+    }
+
+    const isOwner = email === ownerEmail;
+    if (!isOwner) {
+      const { data: hasAccess, error } = await supabase.rpc('has_store_admin_access');
+      if (error || !hasAccess) {
+        showLogin('Esta cuenta no tiene acceso de administraci\u00f3n. Solicita autorizaci\u00f3n al propietario.');
+        window.setTimeout(() => supabase.auth.signOut(), 0);
+        return;
+      }
     }
 
     document.body.classList.add('admin-authenticated');
     if (panel) panel.hidden = true;
     if (message) message.textContent = '';
+    window.telmovilAdminContext = { email, userId: session.user.id, isOwner };
+    window.dispatchEvent(new CustomEvent('telmovil:admin-ready', { detail: window.telmovilAdminContext }));
   }
 
-  if (emailInput) emailInput.value = allowedEmail;
+  if (emailInput) emailInput.value = ownerEmail;
 
   if (!supabase) {
     showLogin('No se pudo conectar con Supabase. Revisa la configuraci\u00f3n del proyecto.');
@@ -69,14 +80,21 @@
 
   supabase.auth.getSession().then(({ data, error }) => {
     if (error) showLogin('No se pudo verificar la sesi\u00f3n. Int\u00e9ntalo de nuevo.');
-    else if (recoveryLink && data.session?.user?.email?.toLowerCase() === allowedEmail) showPasswordReset();
+    else if (recoveryLink && data.session) {
+      applySession(data.session).then(() => {
+        if (document.body.classList.contains('admin-authenticated')) showPasswordReset();
+      });
+    }
     else applySession(data.session);
   });
 
   supabase.auth.onAuthStateChange((event, session) => {
     window.setTimeout(() => {
-      if (event === 'PASSWORD_RECOVERY' && session?.user?.email?.toLowerCase() === allowedEmail) showPasswordReset();
-      else applySession(session);
+      if (event === 'PASSWORD_RECOVERY' && session) {
+        applySession(session).then(() => {
+          if (document.body.classList.contains('admin-authenticated')) showPasswordReset();
+        });
+      } else applySession(session);
     }, 0);
   });
 
@@ -85,7 +103,7 @@
       if (message) message.textContent = '';
       forgotPasswordButton.disabled = true;
       try {
-        const { error } = await supabase.auth.resetPasswordForEmail(allowedEmail, {
+        const { error } = await supabase.auth.resetPasswordForEmail(emailInput.value.trim().toLowerCase(), {
           redirectTo: `${window.location.origin}${window.location.pathname}`
         });
         if (message) message.textContent = error
@@ -115,7 +133,7 @@
           if (message) message.textContent = loginErrorMessage(error);
         } else {
           applySession(data.session);
-          if (data.session?.user?.email?.toLowerCase() === allowedEmail && passwordInput) passwordInput.value = '';
+          if (data.session?.user?.email?.toLowerCase() === ownerEmail && passwordInput) passwordInput.value = '';
         }
       } catch (error) {
         if (message) message.textContent = loginErrorMessage(error);
@@ -144,14 +162,23 @@
         const { data, error } = await supabase.auth.updateUser({ password: newPasswordInput.value });
         if (error) {
           if (resetMessage) resetMessage.textContent = loginErrorMessage(error);
-        } else if (data.user?.email?.toLowerCase() !== allowedEmail) {
+        } else {
+          const accountEmail = data.user?.email?.toLowerCase();
+          const isOwner = accountEmail === ownerEmail;
+          let hasAccess = isOwner;
+          if (!isOwner) {
+            const { data: accessResult, error: accessError } = await supabase.rpc('has_store_admin_access');
+            hasAccess = !accessError && accessResult === true;
+          }
+          if (!hasAccess) {
           if (resetMessage) resetMessage.textContent = 'Esta cuenta no est\u00e1 autorizada para administrar la tienda.';
           await supabase.auth.signOut();
-        } else {
-          newPasswordInput.value = '';
-          confirmPasswordInput.value = '';
-          await supabase.auth.signOut();
-          showLogin('Contrase\u00f1a guardada. Inicia sesi\u00f3n con tu nueva contrase\u00f1a.');
+          } else {
+            newPasswordInput.value = '';
+            confirmPasswordInput.value = '';
+            await supabase.auth.signOut();
+            showLogin('Contrase\u00f1a guardada. Inicia sesi\u00f3n con tu nueva contrase\u00f1a.');
+          }
         }
       } catch (error) {
         if (resetMessage) resetMessage.textContent = loginErrorMessage(error);

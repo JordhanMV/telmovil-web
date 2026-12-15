@@ -651,6 +651,20 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
             </div>
           </section>
 
+          <section id="admin-access-panel" class="hidden rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/50 p-6 md:p-7 flex flex-col gap-5" hidden>
+            <div>
+              <h2 class="font-headline text-headline-sm uppercase text-light-on-surface">Usuarios autorizados</h2>
+              <p class="font-body text-body-sm text-light-on-surface-variant">Solo tú puedes asignar o retirar acceso. Primero crea la cuenta en Supabase Authentication → Users.</p>
+            </div>
+            <form id="admin-access-grant-form" class="flex flex-col sm:flex-row gap-3">
+              <label class="sr-only" for="admin-access-email">Correo de la cuenta que quieres autorizar</label>
+              <input id="admin-access-email" type="email" required placeholder="correo@ejemplo.com" class="min-w-0 flex-1 rounded-md border border-light-outline-variant bg-light-surface-container-low px-3.5 py-2.5 font-body text-body-md">
+              <button type="submit" class="rounded-full bg-lime-accent px-5 py-2.5 font-label text-label-md uppercase text-on-lime-accent">Dar acceso</button>
+            </form>
+            <p id="admin-access-message" class="font-body text-body-sm text-light-on-surface-variant" role="status" aria-live="polite"></p>
+            <div id="admin-access-list" class="flex flex-col divide-y divide-light-outline-variant/40"></div>
+          </section>
+
         </div>
       </div>
     </main>
@@ -830,5 +844,6 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
 
 
   <script src="./admin-auth.js"></script>
+  <script src="./admin-access.js"></script>
   <script src="./app.js"></script>
 </body></html>
