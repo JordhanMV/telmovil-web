@@ -84,6 +84,41 @@
     return product;
   }
 
+  async function updateStock(productId, stock) {
+    if (!window.telmovilSupabase) throw new Error('Supabase no está configurado.');
+    const { data, error } = await window.telmovilSupabase
+      .from('products')
+      .update({ stock: Number(stock) })
+      .eq('id', productId)
+      .select('id, stock')
+      .single();
+    if (error) throw error;
+    return data;
+  }
+
+  async function deleteProduct(productId, imageUrl) {
+    if (!window.telmovilSupabase) throw new Error('Supabase no está configurado.');
+    const { error } = await window.telmovilSupabase
+      .from('products')
+      .delete()
+      .eq('id', productId);
+    if (error) throw error;
+
+    // La eliminación del registro ya quedó guardada; si la imagen no se puede
+    // quitar por permisos, el producto igualmente desaparece del catálogo.
+    try {
+      const url = new URL(imageUrl);
+      const marker = '/storage/v1/object/public/product-images/';
+      const markerIndex = url.pathname.indexOf(marker);
+      if (markerIndex >= 0) {
+        const imagePath = decodeURIComponent(url.pathname.slice(markerIndex + marker.length));
+        await window.telmovilSupabase.storage.from('product-images').remove([imagePath]);
+      }
+    } catch (storageError) {
+      console.warn('El producto se eliminó, pero no se pudo quitar su imagen.', storageError);
+    }
+  }
+
   function categoryKey(category) {
     const value = String(category || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     if (value.includes('audio')) return 'audio';
@@ -152,5 +187,5 @@
     });
   }
 
-  window.TelmovilCatalog = { getProducts, saveProduct, categoryKey, fallbackImage, escapeHtml, prepareImage };
+  window.TelmovilCatalog = { getProducts, saveProduct, updateStock, deleteProduct, categoryKey, fallbackImage, escapeHtml, prepareImage };
 })();

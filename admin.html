@@ -352,7 +352,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
                   </div>
                   <div class="flex flex-col gap-1.5">
                     <label for="prod-stock" class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Existencias</label>
-                    <input id="prod-stock" type="number" min="1" required placeholder="45" class="rounded-md border border-light-outline-variant bg-light-surface-container-low px-3.5 py-2.5 font-body text-body-md text-light-on-surface tabular-nums focus:border-light-primary focus:ring-light-primary">
+                    <input id="prod-stock" type="number" min="0" required placeholder="45" class="rounded-md border border-light-outline-variant bg-light-surface-container-low px-3.5 py-2.5 font-body text-body-md text-light-on-surface tabular-nums focus:border-light-primary focus:ring-light-primary">
                   </div>
                 </div>
 
@@ -456,7 +456,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <h2 class="font-headline text-headline-sm uppercase text-light-on-surface" data-design-text-token="headline-sm">INVENTARIO DE PRODUCTOS</h2>
-                <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Cambia la visibilidad, asigna descuentos o elimina productos.</p>
+                <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Actualiza existencias, cambia la visibilidad, asigna descuentos o elimina productos.</p>
               </div>
               <div class="flex flex-wrap items-center gap-2">
                 <button type="button" data-status-filter="all" class="inv-filter rounded-full bg-on-lime-accent text-light-surface-container-lowest px-3.5 py-1.5 font-label text-label-md">
@@ -743,10 +743,41 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
 
         const delBtn = row.querySelector('.delete-row-btn');
         if (delBtn) {
-          delBtn.addEventListener('click', () => {
-            row.remove();
-            updateKPIs();
-            showEmptyInventory();
+          delBtn.addEventListener('click', async () => {
+            const feedback = document.getElementById('upload-feedback');
+            delBtn.disabled = true;
+            try {
+              await window.TelmovilCatalog.deleteProduct(row.dataset.productId, row.dataset.imageUrl);
+              row.remove();
+              updateKPIs();
+              showEmptyInventory();
+              if (feedback) feedback.textContent = 'Producto eliminado de la tienda.';
+            } catch (error) {
+              if (feedback) feedback.textContent = error.message || 'No se pudo eliminar el producto.';
+              delBtn.disabled = false;
+            }
+          });
+        }
+
+        const stockBtn = row.querySelector('.save-stock-btn');
+        if (stockBtn) {
+          stockBtn.addEventListener('click', async () => {
+            const input = row.querySelector('.stock-input');
+            const feedback = document.getElementById('upload-feedback');
+            const stock = Number(input?.value);
+            if (!Number.isInteger(stock) || stock < 0) {
+              if (feedback) feedback.textContent = 'La cantidad debe ser un número entero igual o mayor que cero.';
+              return;
+            }
+            stockBtn.disabled = true;
+            try {
+              await window.TelmovilCatalog.updateStock(row.dataset.productId, stock);
+              if (feedback) feedback.textContent = 'Cantidad de dispositivos actualizada.';
+            } catch (error) {
+              if (feedback) feedback.textContent = error.message || 'No se pudo actualizar la cantidad.';
+            } finally {
+              stockBtn.disabled = false;
+            }
           });
         }
       }
@@ -769,6 +800,8 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         const safeCategory = window.TelmovilCatalog.escapeHtml(product.category);
         const safeImage = window.TelmovilCatalog.escapeHtml(product.image);
         tr.className = 'inv-row';
+        tr.dataset.productId = product.id;
+        tr.dataset.imageUrl = product.image || '';
         tr.setAttribute('data-status', 'Published');
         tr.setAttribute('data-promo', 'false');
         tr.innerHTML = `
@@ -779,7 +812,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
           </div></td>
           <td class="py-3.5 px-4 font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">${safeCategory}</td>
           <td class="py-3.5 px-4 font-headline text-title-sm tabular-nums text-light-on-surface" data-design-text-token="title-sm">$${product.price}</td>
-          <td class="py-3.5 px-4 font-body text-body-sm tabular-nums text-light-on-surface" data-design-text-token="body-sm">${product.stock}</td>
+          <td class="py-3.5 px-4"><div class="flex items-center gap-2"><input type="number" min="0" step="1" value="${Number(product.stock) || 0}" aria-label="Cantidad de ${safeName}" class="stock-input w-20 rounded-md border border-light-outline-variant bg-light-surface-container-low px-2 py-1.5 font-body text-body-sm tabular-nums text-light-on-surface"><button type="button" class="save-stock-btn rounded-full bg-light-surface-container px-3 py-1.5 font-label text-label-sm text-light-on-surface hover:bg-lime-accent">Actualizar</button></div></td>
           <td class="py-3.5 px-4"><button type="button" class="promo-badge-btn rounded-full border border-light-outline-variant text-light-on-surface-variant px-3 py-1 font-label text-label-md"><span data-design-text-token="label-md">+ Aplicar promoción</span></button></td>
           <td class="py-3.5 px-4"><button type="button" class="status-pill rounded-full bg-light-surface-container-high text-light-primary px-3 py-1 font-label text-label-md"><span data-design-text-token="label-md">Publicado</span></button></td>
           <td class="py-3.5 pl-4 text-right"><button type="button" aria-label="Eliminar ${safeName}" class="delete-row-btn inline-flex items-center justify-center w-8 h-8 rounded-full text-light-on-surface-variant hover:bg-light-error-container hover:text-light-on-error-container"><span class="material-symbols-outlined text-title-sm" aria-hidden="true">delete</span></button></td>`;
