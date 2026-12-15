@@ -171,8 +171,8 @@
             hasAccess = !accessError && accessResult === true;
           }
           if (!hasAccess) {
-          if (resetMessage) resetMessage.textContent = 'Esta cuenta no est\u00e1 autorizada para administrar la tienda.';
-          await supabase.auth.signOut();
+            if (resetMessage) resetMessage.textContent = 'Esta cuenta no est\u00e1 autorizada para administrar la tienda.';
+            await supabase.auth.signOut();
           } else {
             newPasswordInput.value = '';
             confirmPasswordInput.value = '';

@@ -15,13 +15,26 @@ function respond(body: unknown, status = 200) {
   });
 }
 
+function defaultKeyFromJsonEnvironment(name: string) {
+  const raw = Deno.env.get(name);
+  if (!raw) return null;
+  try {
+    const keys = JSON.parse(raw);
+    return typeof keys.default === 'string' ? keys.default : null;
+  } catch {
+    return null;
+  }
+}
+
 Deno.serve(async (request) => {
   if (request.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   if (request.method !== 'POST') return respond({ error: 'Método no permitido.' }, 405);
 
   const supabaseUrl = Deno.env.get('SUPABASE_URL');
-  const publishableKey = Deno.env.get('SUPABASE_ANON_KEY');
-  const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  const publishableKey = Deno.env.get('SUPABASE_ANON_KEY')
+    ?? defaultKeyFromJsonEnvironment('SUPABASE_PUBLISHABLE_KEYS');
+  const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+    ?? defaultKeyFromJsonEnvironment('SUPABASE_SECRET_KEYS');
   const authHeader = request.headers.get('Authorization');
   if (!supabaseUrl || !publishableKey || !serviceRoleKey || !authHeader) {
     return respond({ error: 'La función no está configurada.' }, 500);
