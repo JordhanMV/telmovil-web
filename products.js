@@ -21,6 +21,7 @@
   }
 
   async function getProducts() {
+    if (!window.telmovilSupabase) throw new Error('Supabase no está configurado; no hay un catálogo persistente disponible.');
     if (window.telmovilSupabase) {
       const { data, error } = await window.telmovilSupabase
         .from('products')
@@ -40,6 +41,7 @@
   }
 
   async function saveProduct(product) {
+    if (!window.telmovilSupabase) throw new Error('Supabase no está configurado. No se guardó el producto.');
     if (window.telmovilSupabase) {
       const bucket = window.telmovilSupabase.storage.from('product-images');
       const imageResponse = await fetch(product.image);

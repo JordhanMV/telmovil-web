@@ -262,32 +262,8 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
               </div>
             </div>
 
-            <!-- Dark Featured Drop Banner -->
-            <div class="rounded-xl bg-dark-panel text-on-dark-panel p-6 md:p-8 flex flex-col md:flex-row items-center justify-between gap-6">
-              <div class="flex items-center gap-6">
-                <div class="w-20 h-20 md:w-24 md:h-24 rounded-lg bg-light-surface-container-low overflow-hidden shrink-0">
-                  <img src="./img/811DcpAxJeL._AC_UF1000,1000_QL80_.jpg" alt="Visor de realidad virtual Telmovil Vision VR" class="w-full h-full object-cover">
-                </div>
-                <div class="flex flex-col gap-1.5">
-                  <span class="font-label text-label-md uppercase tracking-widest text-lime-accent" data-design-text-token="label-md">NOVEDAD</span>
-                  <h2 class="font-headline text-headline-md uppercase text-on-dark-panel" data-design-text-token="headline-md">TELMOVIL VISION VR</h2>
-                  <p class="font-body text-body-sm text-dark-panel-muted max-w-md" data-design-text-token="body-sm">&Oacute;ptica micro-OLED 4K dual con seguimiento espacial de latencia ultrabaja.</p>
-                </div>
-              </div>
-
-              <div class="flex items-center gap-5 shrink-0">
-                <span class="font-headline text-headline-md tabular-nums text-on-dark-panel" data-design-text-token="headline-md">$499</span>
-                <button type="button" data-add-to-bag="Telmovil Vision VR" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="add-to-bag-btn inline-flex items-center gap-3 rounded-full bg-lime-accent text-on-lime-accent pl-5 pr-1.5 py-1.5 font-label text-label-md uppercase tracking-wider transition-transform duration-state-change ease-state-change hover:scale-[1.02]">
-                  <span data-design-text-token="label-md">A&Ntilde;ADIR AL CARRITO</span>
-                  <span class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-on-lime-accent text-light-surface-container-lowest">
-                    <span class="material-symbols-outlined text-body-md" aria-hidden="true">add</span>
-                  </span>
-                </button>
-              </div>
-            </div>
-
             <!-- 8-Item Product Catalog Grid -->
-            <div id="catalog" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 items-stretch">
+            <div id="catalog" style="display:none" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 items-stretch">
 
               <!-- Product 1: Buds Pro -->
               <article data-category="audio" data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="catalog-card h-full rounded-lg bg-light-surface-container-high p-4 flex flex-col justify-between gap-4 transition-transform duration-state-change ease-state-change hover:-translate-y-1">
@@ -496,9 +472,26 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <script>
     (async function () {
       const catalog = document.getElementById('catalog');
-      if (catalog && window.TelmovilCatalog) {
+      if (catalog) {
+        catalog.replaceChildren();
+        catalog.style.display = '';
+        catalog.setAttribute('aria-live', 'polite');
+        const showMessage = (text) => {
+          const message = document.createElement('p');
+          message.className = 'col-span-full py-12 text-center font-body text-body-md text-light-on-surface-variant';
+          message.setAttribute('role', 'status');
+          message.textContent = text;
+          catalog.append(message);
+        };
+
+        if (!window.TelmovilCatalog) {
+          showMessage('No se pudo conectar con el catálogo. Inténtalo más tarde.');
+        } else {
         try {
+          showMessage('Cargando productos…');
           const products = await window.TelmovilCatalog.getProducts();
+          catalog.replaceChildren();
+          if (!products.length) showMessage('Aún no hay productos publicados. Vuelve pronto para ver las novedades.');
           products.forEach((product) => {
           const categoryKey = product.categoryKey || window.TelmovilCatalog.categoryKey(product.category);
           const card = document.createElement('article');
@@ -523,10 +516,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
                 <span class="material-symbols-outlined text-title-sm" aria-hidden="true">add</span>
               </button>
             </div>`;
-            catalog.prepend(card);
+            catalog.append(card);
           });
         } catch (error) {
           console.error('No se pudo cargar el cat&aacute;logo de Supabase.', error);
+          catalog.replaceChildren();
+          showMessage('No se pudo cargar el catálogo. Inténtalo de nuevo más tarde.');
+        }
         }
       }
 

@@ -284,7 +284,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
               <div class="flex items-center gap-4 lg:pr-6">
                 <span class="material-symbols-outlined text-headline-lg text-lime-accent shrink-0" aria-hidden="true">inventory_2</span>
                 <div>
-                  <p id="kpi-products" class="font-headline text-headline-md tabular-nums text-on-dark-panel" data-design-text-token="headline-md">6</p>
+                  <p id="kpi-products" class="font-headline text-headline-md tabular-nums text-on-dark-panel" data-design-text-token="headline-md">0</p>
                   <p class="font-body text-body-sm text-dark-panel-muted" data-design-text-token="body-sm">Productos activos</p>
                 </div>
               </div>
@@ -466,7 +466,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
                     <th class="py-3 pl-4 text-right font-label text-label-md uppercase" data-design-text-token="label-md">Acciones</th>
                   </tr>
                 </thead>
-                <tbody id="inventory-body" class="divide-y divide-light-outline-variant/40">
+                <tbody id="inventory-body" hidden class="divide-y divide-light-outline-variant/40">
                   <tr class="inv-row" data-status="Published" data-promo="true">
                     <td class="py-3.5 pr-4">
                       <div class="flex items-center gap-3">
@@ -678,6 +678,10 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     (function () {
       const form = document.getElementById('product-upload-form');
       const tbody = document.getElementById('inventory-body');
+      if (tbody) {
+        tbody.replaceChildren();
+        tbody.hidden = false;
+      }
       const kpiProducts = document.getElementById('kpi-products');
       const kpiPromos = document.getElementById('kpi-promos');
 
@@ -724,13 +728,24 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
           delBtn.addEventListener('click', () => {
             row.remove();
             updateKPIs();
+            showEmptyInventory();
           });
         }
+      }
+
+      function showEmptyInventory() {
+        if (!tbody || tbody.querySelector('.inv-row') || tbody.querySelector('[data-empty-inventory]')) return;
+        const row = document.createElement('tr');
+        row.setAttribute('data-empty-inventory', '');
+        row.innerHTML = '<td colspan="7" class="py-8 text-center font-body text-body-sm text-light-on-surface-variant">Aún no hay productos guardados. Publica uno desde “Cargar nuevo producto”.</td>';
+        tbody.append(row);
       }
 
       document.querySelectorAll('.inv-row').forEach(bindRowEvents);
 
       function addProductRow(product) {
+        const emptyRow = tbody.querySelector('[data-empty-inventory]');
+        if (emptyRow) emptyRow.remove();
         const tr = document.createElement('tr');
         const safeName = window.TelmovilCatalog.escapeHtml(product.name);
         const safeCategory = window.TelmovilCatalog.escapeHtml(product.category);
@@ -758,12 +773,14 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       const productsReady = window.TelmovilCatalog.getProducts().then((loadedProducts) => {
         savedProducts.push(...loadedProducts);
         savedProducts.forEach(addProductRow);
+        showEmptyInventory();
         updateKPIs();
         return loadedProducts;
       }).catch((error) => {
         console.error('No se pudo cargar el cat&aacute;logo de Supabase.', error);
         const feedback = document.getElementById('upload-feedback');
         if (feedback) feedback.textContent = 'No se pudo conectar con el cat\u00e1logo. Configura las tablas y pol\u00edticas de Supabase.';
+        showEmptyInventory();
         return [];
       });
       updateKPIs();
