@@ -466,12 +466,105 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
 
   </div>
 
+  <div id="product-detail-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4" aria-hidden="true">
+    <button type="button" data-close-product-modal class="absolute inset-0 bg-black/70" aria-label="Cerrar ficha del producto"></button>
+    <section role="dialog" aria-modal="true" aria-labelledby="detail-name" tabindex="-1" class="relative z-10 w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-xl bg-light-surface-container-lowest p-5 shadow-2xl md:p-8">
+      <button type="button" data-close-product-modal class="absolute right-4 top-4 inline-flex h-10 w-10 items-center justify-center rounded-full border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container" aria-label="Cerrar ficha">
+        <span class="material-symbols-outlined" aria-hidden="true">close</span>
+      </button>
+      <div class="grid grid-cols-1 gap-7 pt-8 md:grid-cols-2 md:pt-2">
+        <div class="aspect-square overflow-hidden rounded-lg bg-light-surface-container-low">
+          <img id="detail-image" src="" alt="" class="h-full w-full object-cover">
+        </div>
+        <div class="flex flex-col gap-4">
+          <p id="detail-category" class="font-label text-label-md uppercase tracking-widest text-light-primary"></p>
+          <h2 id="detail-name" class="font-headline text-headline-md uppercase text-light-on-surface"></h2>
+          <p id="detail-price" class="font-headline text-headline-md text-light-on-surface"></p>
+          <p id="detail-description" class="font-body text-body-md text-light-on-surface-variant"></p>
+          <dl class="grid grid-cols-1 gap-3 rounded-lg bg-light-surface-container-low p-4 sm:grid-cols-2">
+            <div data-detail-spec="ram" hidden>
+              <dt class="font-label text-label-sm uppercase text-light-on-surface-variant">Memoria RAM</dt>
+              <dd id="detail-ram" class="font-body text-body-md text-light-on-surface"></dd>
+            </div>
+            <div data-detail-spec="storage" hidden>
+              <dt class="font-label text-label-sm uppercase text-light-on-surface-variant">Almacenamiento</dt>
+              <dd id="detail-storage" class="font-body text-body-md text-light-on-surface"></dd>
+            </div>
+            <div data-detail-spec="processor" hidden>
+              <dt class="font-label text-label-sm uppercase text-light-on-surface-variant">Procesador</dt>
+              <dd id="detail-processor" class="font-body text-body-md text-light-on-surface"></dd>
+            </div>
+            <div>
+              <dt class="font-label text-label-sm uppercase text-light-on-surface-variant">Existencias</dt>
+              <dd id="detail-stock" class="font-body text-body-md text-light-on-surface"></dd>
+            </div>
+          </dl>
+          <button id="detail-add-to-bag" type="button" data-add-to-bag="" class="add-to-bag-btn inline-flex w-fit items-center gap-3 rounded-full bg-lime-accent px-5 py-3 font-label text-label-md uppercase text-on-lime-accent">
+            A&ntilde;adir al carrito <span class="material-symbols-outlined" aria-hidden="true">add_shopping_cart</span>
+          </button>
+        </div>
+      </div>
+    </section>
+  </div>
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./supabase-client.js"></script>
   <script src="./products.js"></script>
   <script>
     (async function () {
       const catalog = document.getElementById('catalog');
+      const detailModal = document.getElementById('product-detail-modal');
+      const detailDialog = detailModal?.querySelector('[role="dialog"]');
+      let detailReturnFocus = null;
+
+      function closeProductDetails() {
+        if (!detailModal) return;
+        detailModal.classList.add('hidden');
+        detailModal.classList.remove('flex');
+        detailModal.setAttribute('aria-hidden', 'true');
+        document.body.classList.remove('overflow-hidden');
+        detailReturnFocus?.focus();
+      }
+
+      function setProductSpec(name, value) {
+        const wrapper = detailModal?.querySelector(`[data-detail-spec="${name}"]`);
+        const field = document.getElementById(`detail-${name === 'storage' ? 'storage' : name}`);
+        if (!wrapper || !field) return;
+        field.textContent = value || '';
+        wrapper.hidden = !value;
+      }
+
+      function openProductDetails(product, sourceCard) {
+        if (!detailModal) return;
+        detailReturnFocus = sourceCard;
+        document.getElementById('detail-image').src = product.image || '';
+        document.getElementById('detail-image').alt = product.name || '';
+        document.getElementById('detail-category').textContent = product.category || '';
+        document.getElementById('detail-name').textContent = product.name || '';
+        document.getElementById('detail-price').textContent = `$${Number(product.price) || 0}`;
+        const description = document.getElementById('detail-description');
+        description.textContent = product.description || '';
+        description.hidden = !product.description;
+        setProductSpec('ram', product.ram || '');
+        setProductSpec('storage', product.storageCapacity || '');
+        setProductSpec('processor', product.processor || '');
+        document.getElementById('detail-stock').textContent = String(Number(product.stock) || 0);
+        const addButton = document.getElementById('detail-add-to-bag');
+        if (addButton) addButton.dataset.addToBag = product.name;
+        detailModal.classList.remove('hidden');
+        detailModal.classList.add('flex');
+        detailModal.setAttribute('aria-hidden', 'false');
+        document.body.classList.add('overflow-hidden');
+        detailDialog?.focus();
+      }
+
+      detailModal?.querySelectorAll('[data-close-product-modal]').forEach((button) => {
+        button.addEventListener('click', closeProductDetails);
+      });
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && detailModal && !detailModal.classList.contains('hidden')) closeProductDetails();
+      });
+
       if (catalog) {
         catalog.replaceChildren();
         catalog.style.display = '';
@@ -499,8 +592,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
           const category = window.TelmovilCatalog.escapeHtml(product.category);
           const image = window.TelmovilCatalog.escapeHtml(product.image);
           const price = Number(product.price) || 0;
-          card.className = 'catalog-card h-full rounded-lg bg-light-surface-container-high p-4 flex flex-col justify-between gap-4 transition-transform duration-state-change ease-state-change hover:-translate-y-1';
+          const specPreview = window.TelmovilCatalog.escapeHtml(
+            [product.ram, product.storageCapacity, product.processor].filter(Boolean).join(' · ')
+          );
+          card.className = 'catalog-card h-full cursor-pointer rounded-lg bg-light-surface-container-high p-4 flex flex-col justify-between gap-4 transition-transform duration-state-change ease-state-change hover:-translate-y-1';
           card.setAttribute('data-category', categoryKey);
+          card.tabIndex = 0;
+          card.setAttribute('aria-label', `Ver detalles de ${product.name}`);
           card.innerHTML = `
             <div class="aspect-square w-full rounded-md bg-light-surface-container-low overflow-hidden flex items-center justify-center">
               <img src="${image}" alt="${name}" class="w-full h-full object-cover">
@@ -509,6 +607,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
               <span class="font-label text-label-md uppercase text-light-primary">${category}</span>
               <h3 class="font-body text-title-md text-light-on-surface">${name}</h3>
               <p class="font-body text-body-sm text-light-on-surface-variant">Existencias: ${Number(product.stock) || 0}</p>
+              ${specPreview ? `<p class="font-body text-body-sm text-light-on-surface-variant">${specPreview}</p>` : ''}
             </div>
             <div class="flex items-center justify-between gap-2 pt-1">
               <p class="font-headline text-headline-sm text-light-on-surface tabular-nums">$${price}</p>
@@ -516,6 +615,15 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
                 <span class="material-symbols-outlined text-title-sm" aria-hidden="true">add</span>
               </button>
             </div>`;
+            card.addEventListener('click', (event) => {
+              if (!event.target.closest('button')) openProductDetails(product, card);
+            });
+            card.addEventListener('keydown', (event) => {
+              if (event.target === card && (event.key === 'Enter' || event.key === ' ')) {
+                event.preventDefault();
+                openProductDetails(product, card);
+              }
+            });
             catalog.append(card);
           });
         } catch (error) {
@@ -561,6 +669,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
           if (cartCountEl) cartCountEl.textContent = String(count);
         });
       });
+      document.getElementById('detail-add-to-bag')?.addEventListener('click', closeProductDetails);
     })();
   </script>
   <script src="./app.js"></script>

@@ -356,6 +356,24 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
                   </div>
                 </div>
 
+                <div class="sm:col-span-2 flex flex-col gap-1.5">
+                  <label for="prod-description" class="font-label text-label-md text-light-on-surface">Descripci&oacute;n</label>
+                  <textarea id="prod-description" rows="3" maxlength="500" placeholder="Describe las caracter&iacute;sticas principales del producto" class="resize-y rounded-md border border-light-outline-variant bg-light-surface-container-low px-3.5 py-2.5 font-body text-body-md text-light-on-surface focus:border-light-primary focus:ring-light-primary"></textarea>
+                </div>
+
+                <div class="flex flex-col gap-1.5">
+                  <label for="prod-ram" class="font-label text-label-md text-light-on-surface">Memoria RAM</label>
+                  <input id="prod-ram" type="text" maxlength="80" placeholder="Ej.: 8 GB" class="rounded-md border border-light-outline-variant bg-light-surface-container-low px-3.5 py-2.5 font-body text-body-md text-light-on-surface focus:border-light-primary focus:ring-light-primary">
+                </div>
+                <div class="flex flex-col gap-1.5">
+                  <label for="prod-storage" class="font-label text-label-md text-light-on-surface">Capacidad de almacenamiento</label>
+                  <input id="prod-storage" type="text" maxlength="80" placeholder="Ej.: 256 GB" class="rounded-md border border-light-outline-variant bg-light-surface-container-low px-3.5 py-2.5 font-body text-body-md text-light-on-surface focus:border-light-primary focus:ring-light-primary">
+                </div>
+                <div class="sm:col-span-2 flex flex-col gap-1.5">
+                  <label for="prod-processor" class="font-label text-label-md text-light-on-surface">Procesador</label>
+                  <input id="prod-processor" type="text" maxlength="120" placeholder="Ej.: Snapdragon 8 Gen 3" class="rounded-md border border-light-outline-variant bg-light-surface-container-low px-3.5 py-2.5 font-body text-body-md text-light-on-surface focus:border-light-primary focus:ring-light-primary">
+                </div>
+
                 <div class="sm:col-span-2 flex items-center justify-between gap-4 rounded-md border border-dashed border-light-outline-variant bg-light-surface-container-low px-4 py-3">
                   <div class="flex items-center gap-3">
                     <span class="material-symbols-outlined text-headline-md text-light-primary" aria-hidden="true">add_photo_alternate</span>
@@ -841,6 +859,10 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
               categoryKey: window.TelmovilCatalog.categoryKey(cat),
               price,
               stock,
+              description: document.getElementById('prod-description').value.trim(),
+              ram: document.getElementById('prod-ram').value.trim(),
+              storageCapacity: document.getElementById('prod-storage').value.trim(),
+              processor: document.getElementById('prod-processor').value.trim(),
               image
             };
             const savedProduct = await window.TelmovilCatalog.saveProduct(product);

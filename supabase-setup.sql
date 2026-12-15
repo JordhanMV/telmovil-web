@@ -8,8 +8,17 @@ create table if not exists public.products (
   price numeric(10, 2) not null check (price > 0),
   stock integer not null check (stock >= 0),
   image_url text not null,
+  description text not null default '',
+  ram text not null default '',
+  storage_capacity text not null default '',
+  processor text not null default '',
   created_at timestamptz not null default now()
 );
+
+alter table public.products add column if not exists description text not null default '';
+alter table public.products add column if not exists ram text not null default '';
+alter table public.products add column if not exists storage_capacity text not null default '';
+alter table public.products add column if not exists processor text not null default '';
 
 alter table public.products enable row level security;
 

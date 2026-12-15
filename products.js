@@ -16,7 +16,11 @@
       categoryKey: categoryKey(row.category),
       price: Number(row.price),
       stock: Number(row.stock),
-      image: row.image_url
+      image: row.image_url,
+      description: row.description || '',
+      ram: row.ram || '',
+      storageCapacity: row.storage_capacity || '',
+      processor: row.processor || ''
     };
   }
 
@@ -25,7 +29,7 @@
     if (window.telmovilSupabase) {
       const { data, error } = await window.telmovilSupabase
         .from('products')
-        .select('id, name, category, price, stock, image_url, created_at')
+        .select('id, name, category, price, stock, image_url, description, ram, storage_capacity, processor, created_at')
         .order('created_at', { ascending: false });
       if (error) throw error;
       return (data || []).map(fromDatabase);
@@ -62,9 +66,13 @@
           category: product.category,
           price: product.price,
           stock: product.stock,
-          image_url: imageData.publicUrl
+          image_url: imageData.publicUrl,
+          description: product.description || '',
+          ram: product.ram || '',
+          storage_capacity: product.storageCapacity || '',
+          processor: product.processor || ''
         })
-        .select('id, name, category, price, stock, image_url, created_at')
+        .select('id, name, category, price, stock, image_url, description, ram, storage_capacity, processor, created_at')
         .single();
       if (error) throw error;
       return fromDatabase(data);
