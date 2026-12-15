@@ -25,22 +25,15 @@ jobs:
         uses: actions/checkout@v4
       - name: Configure Pages
         uses: actions/configure-pages@v5
+      - name: Prepare static site
+        run: |
+          mkdir site
+          cp index.html admin.html store.html core.html app.js admin-auth.js products.js supabase-client.js styles.css tailwind.config.js site/
+          cp -R assets img site/
       - name: Upload site
         uses: actions/upload-pages-artifact@v3
         with:
-          path: |
-            index.html
-            admin.html
-            store.html
-            core.html
-            app.js
-            admin-auth.js
-            products.js
-            supabase-client.js
-            styles.css
-            tailwind.config.js
-            assets
-            img
+          path: site
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
