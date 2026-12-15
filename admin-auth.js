@@ -12,7 +12,11 @@
   const confirmPasswordInput = document.getElementById('admin-confirm-password');
   const resetMessage = document.getElementById('admin-reset-message');
   const logoutButton = document.getElementById('admin-logout');
-  const recoveryLink = new URLSearchParams(window.location.hash.slice(1)).get('type') === 'recovery';
+  const hashParams = new URLSearchParams(window.location.hash.slice(1));
+  const queryParams = new URLSearchParams(window.location.search);
+  const recoveryLink = hashParams.get('type') === 'recovery'
+    || queryParams.get('type') === 'recovery'
+    || queryParams.get('recovery') === '1';
 
   function showPasswordReset(text = '') {
     document.body.classList.remove('admin-authenticated');

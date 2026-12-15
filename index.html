@@ -330,5 +330,19 @@
 
   
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./supabase-client.js"></script>
+  <script>
+    (function () {
+      const hashParams = new URLSearchParams(window.location.hash.slice(1));
+      const queryParams = new URLSearchParams(window.location.search);
+      const isPasswordRecovery = hashParams.get('type') === 'recovery' || queryParams.get('type') === 'recovery';
+      if (!isPasswordRecovery || !window.telmovilSupabase) return;
+
+      window.telmovilSupabase.auth.getSession().then(({ data, error }) => {
+        if (!error && data.session) window.location.replace('./admin.html?recovery=1');
+      });
+    })();
+  </script>
   <script src="./app.js"></script>
 </body></html>
