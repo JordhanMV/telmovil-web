@@ -1,0 +1,203 @@
+(function () {
+  const supabase = window.telmovilSupabase;
+  const panel = document.getElementById('store-orders-panel');
+  const list = document.getElementById('orders-list');
+  const feedback = document.getElementById('orders-feedback');
+  const refreshButton = document.getElementById('refresh-orders');
+  let initialized = false;
+
+  function setFeedback(message, isError = false) {
+    if (!feedback) return;
+    feedback.textContent = message;
+    feedback.classList.toggle('text-light-error', isError);
+  }
+
+  function infoLine(label, value) {
+    const line = document.createElement('p');
+    line.className = 'font-body text-body-sm text-light-on-surface';
+    const key = document.createElement('strong');
+    key.textContent = `${label}: `;
+    const text = document.createElement('span');
+    text.textContent = value || '—';
+    line.append(key, text);
+    return line;
+  }
+
+  async function saveOrderUpdate(order, patch) {
+    const { data, error } = await supabase.from('store_orders').update(patch).eq('id', order.id).select('id').maybeSingle();
+    if (error) throw error;
+    if (!data) throw new Error('Supabase no guardó el cambio. Revisa las políticas para administrar pedidos.');
+    Object.assign(order, patch);
+  }
+
+  async function renderOrder(order) {
+    const card = document.createElement('article');
+    card.className = 'rounded-lg border border-light-outline-variant bg-light-surface-container-low p-4 md:p-5';
+    const header = document.createElement('div');
+    header.className = 'mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-light-outline-variant pb-3';
+    const title = document.createElement('h3');
+    title.className = 'font-headline text-title-md text-light-on-surface';
+    title.textContent = `Pedido ${String(order.id).slice(0, 8).toUpperCase()}`;
+    const status = document.createElement('span');
+    status.className = 'rounded-full bg-light-surface-container-high px-3 py-1 font-label text-label-sm text-light-on-surface';
+    status.textContent = order.status === 'approved' ? 'Aprobado' : order.status === 'rejected' ? 'Rechazado' : 'Pendiente de revisión';
+    header.append(title, status);
+    card.append(header);
+
+    const date = order.created_at ? new Date(order.created_at).toLocaleString('es-NI') : '';
+    const details = document.createElement('div');
+    details.className = 'grid gap-1 md:grid-cols-2';
+    details.append(
+      infoLine('Fecha', date),
+      infoLine('Cliente', order.customer_name),
+      infoLine('Teléfono', order.customer_phone),
+      infoLine('Entrega', order.payment_method === 'pickup_cash' ? 'Retiro en local' : order.delivery_address),
+      infoLine('Pago', ({ transfer: 'Transferencia bancaria', cash_delivery: 'Efectivo contra entrega', pickup_cash: 'Retiro en local · efectivo' })[order.payment_method]),
+      infoLine('Total', `$${Number(order.total).toFixed(2)}`)
+    );
+    card.append(details);
+
+    const itemTitle = document.createElement('p');
+    itemTitle.className = 'mt-4 font-label text-label-sm uppercase text-light-on-surface';
+    itemTitle.textContent = 'Productos solicitados';
+    const itemList = document.createElement('ul');
+    itemList.className = 'mt-1 list-disc pl-5 font-body text-body-sm text-light-on-surface-variant';
+    (Array.isArray(order.items) ? order.items : []).forEach((item) => {
+      const line = document.createElement('li');
+      line.textContent = `${item.name} · ${item.quantity} unidad(es) · $${Number(item.line_total || 0).toFixed(2)}`;
+      itemList.append(line);
+    });
+    card.append(itemTitle, itemList);
+
+    if (order.payment_method === 'transfer') {
+      const proofTitle = document.createElement('p');
+      proofTitle.className = 'mt-4 font-label text-label-sm uppercase text-light-on-surface';
+      proofTitle.textContent = 'Comprobante de transferencia';
+      card.append(proofTitle);
+      if (order.voucher_path) {
+        const { data, error } = await supabase.storage.from('payment-vouchers').createSignedUrl(order.voucher_path, 3600);
+        if (data?.signedUrl && !error) {
+          const proofLink = document.createElement('a');
+          proofLink.href = data.signedUrl;
+          proofLink.target = '_blank';
+          proofLink.rel = 'noopener noreferrer';
+          proofLink.className = 'mt-2 inline-block';
+          proofLink.setAttribute('aria-label', 'Abrir comprobante en tamaño completo');
+          const proofImage = document.createElement('img');
+          proofImage.src = data.signedUrl;
+          proofImage.alt = `Comprobante del pedido ${String(order.id).slice(0, 8)}`;
+          proofImage.className = 'max-h-72 max-w-full rounded-md border border-light-outline-variant object-contain';
+          proofLink.append(proofImage);
+          card.append(proofLink);
+        } else {
+          const unavailable = document.createElement('p');
+          unavailable.className = 'mt-2 font-body text-body-sm text-light-error';
+          unavailable.textContent = error?.message || 'No se pudo abrir el comprobante.';
+          card.append(unavailable);
+        }
+      }
+    }
+
+    if (order.status === 'pending_review') {
+      const reviews = document.createElement('div');
+      reviews.className = 'mt-5 flex flex-col gap-3 border-t border-light-outline-variant pt-4 sm:flex-row sm:flex-wrap';
+      let approveButton = null;
+      const stockLabel = document.createElement('label');
+      stockLabel.className = 'flex items-center gap-2 font-body text-body-sm text-light-on-surface';
+      const stockCheckbox = document.createElement('input');
+      stockCheckbox.type = 'checkbox';
+      stockCheckbox.checked = order.stock_confirmed === true;
+      stockCheckbox.addEventListener('change', async () => {
+        stockCheckbox.disabled = true;
+        try {
+          await saveOrderUpdate(order, { stock_confirmed: stockCheckbox.checked });
+          if (approveButton) approveButton.disabled = !order.stock_confirmed || (order.payment_method === 'transfer' && !order.voucher_verified);
+        }
+        catch (error) { stockCheckbox.checked = !stockCheckbox.checked; setFeedback(error.message, true); }
+        finally { stockCheckbox.disabled = false; }
+      });
+      stockLabel.append(stockCheckbox, document.createTextNode('Confirmé disponibilidad en tienda'));
+      reviews.append(stockLabel);
+
+      if (order.payment_method === 'transfer') {
+        const voucherLabel = document.createElement('label');
+        voucherLabel.className = 'flex items-center gap-2 font-body text-body-sm text-light-on-surface';
+        const voucherCheckbox = document.createElement('input');
+        voucherCheckbox.type = 'checkbox';
+        voucherCheckbox.checked = order.voucher_verified === true;
+        voucherCheckbox.addEventListener('change', async () => {
+          voucherCheckbox.disabled = true;
+          try {
+            await saveOrderUpdate(order, { voucher_verified: voucherCheckbox.checked });
+            if (approveButton) approveButton.disabled = !order.stock_confirmed || !order.voucher_verified;
+          }
+          catch (error) { voucherCheckbox.checked = !voucherCheckbox.checked; setFeedback(error.message, true); }
+          finally { voucherCheckbox.disabled = false; }
+        });
+        voucherLabel.append(voucherCheckbox, document.createTextNode('Verifiqué que el comprobante es legítimo'));
+        reviews.append(voucherLabel);
+      }
+
+      const actions = document.createElement('div');
+      actions.className = 'mt-4 flex gap-2';
+      const approve = document.createElement('button');
+      approveButton = approve;
+      approve.type = 'button';
+      approve.textContent = 'Aprobar pedido';
+      approve.disabled = !order.stock_confirmed || (order.payment_method === 'transfer' && !order.voucher_verified);
+      approve.className = 'rounded-full bg-lime-accent px-4 py-2 font-label text-label-sm text-on-lime-accent disabled:opacity-50';
+      const reject = document.createElement('button');
+      reject.type = 'button';
+      reject.textContent = 'Rechazar';
+      reject.className = 'rounded-full border border-light-outline-variant px-4 py-2 font-label text-label-sm text-light-error';
+      for (const [button, nextStatus] of [[approve, 'approved'], [reject, 'rejected']]) {
+        button.addEventListener('click', async () => {
+          button.disabled = true;
+          try {
+            await saveOrderUpdate(order, { status: nextStatus });
+            setFeedback(`Pedido ${String(order.id).slice(0, 8).toUpperCase()} actualizado.`);
+            await loadOrders();
+          } catch (error) {
+            setFeedback(error.message || 'No se pudo actualizar el pedido.', true);
+            button.disabled = false;
+          }
+        });
+      }
+      actions.append(approve, reject);
+      card.append(reviews, actions);
+    }
+    return card;
+  }
+
+  async function loadOrders() {
+    if (!supabase || !list) return;
+    if (refreshButton) refreshButton.disabled = true;
+    setFeedback('Cargando pedidos…');
+    try {
+      const { data, error } = await supabase.from('store_orders').select('*').order('created_at', { ascending: false }).limit(100);
+      if (error) throw error;
+      list.replaceChildren();
+      if (!data?.length) {
+        setFeedback('Todavía no hay pedidos.');
+        return;
+      }
+      for (const order of data) list.append(await renderOrder(order));
+      setFeedback(`${data.length} pedido(s).`);
+    } catch (error) {
+      console.error('No se pudieron cargar los pedidos.', error);
+      setFeedback(error.message || 'No se pudieron cargar los pedidos. Aplica el SQL actualizado de Supabase.', true);
+    } finally {
+      if (refreshButton) refreshButton.disabled = false;
+    }
+  }
+
+  function initialize(event) {
+    if (initialized || !event?.detail || !panel) return;
+    initialized = true;
+    loadOrders();
+  }
+
+  refreshButton?.addEventListener('click', loadOrders);
+  window.addEventListener('telmovil:admin-ready', initialize);
+  if (window.telmovilAdminContext) initialize({ detail: window.telmovilAdminContext });
+})();

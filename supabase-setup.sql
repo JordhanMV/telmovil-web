@@ -1,5 +1,5 @@
 -- Ejecuta este archivo en Supabase Dashboard > SQL Editor > New query.
--- La tienda permite lectura pública. Las escrituras quedan restringidas al correo administrador.
+-- La tienda permite lectura pública y solicitudes de compra; la gestión queda restringida a administradores.
 
 create table if not exists public.products (
   id uuid primary key default gen_random_uuid(),
@@ -201,3 +201,88 @@ select id, lower(email)
 from auth.users
 where lower(email) = 'vasquezjordhan@gmail.com'
 on conflict (user_id) do update set email = excluded.email;
+
+-- Solicitudes de compra y comprobantes de transferencia.
+create table if not exists public.store_orders (
+  id uuid primary key,
+  customer_name text not null check (length(trim(customer_name)) between 2 and 100),
+  customer_phone text not null check (length(trim(customer_phone)) between 5 and 30),
+  delivery_address text not null default '' check (length(delivery_address) <= 300),
+  payment_method text not null check (payment_method in ('transfer', 'cash_delivery', 'pickup_cash')),
+  items jsonb not null check (jsonb_typeof(items) = 'array' and jsonb_array_length(items) > 0),
+  total numeric(10, 2) not null check (total > 0),
+  voucher_path text,
+  status text not null default 'pending_review' check (status in ('pending_review', 'approved', 'rejected')),
+  stock_confirmed boolean not null default false,
+  voucher_verified boolean not null default false,
+  created_at timestamptz not null default now(),
+  constraint transfer_requires_voucher check (payment_method <> 'transfer' or voucher_path is not null),
+  constraint transfer_voucher_matches_order check (
+    payment_method <> 'transfer' or split_part(voucher_path, '/', 1) = id::text
+  )
+);
+
+alter table public.store_orders enable row level security;
+grant select on public.store_orders to authenticated;
+grant insert (id, customer_name, customer_phone, delivery_address, payment_method, items, total, voucher_path)
+  on public.store_orders to anon, authenticated;
+grant update (stock_confirmed, voucher_verified, status)
+  on public.store_orders to authenticated;
+
+drop policy if exists store_orders_customer_insert on public.store_orders;
+create policy store_orders_customer_insert
+  on public.store_orders for insert
+  to anon, authenticated
+  with check (
+    status = 'pending_review'
+    and stock_confirmed = false
+    and voucher_verified = false
+    and (payment_method <> 'transfer' or voucher_path is not null)
+  );
+
+drop policy if exists store_orders_admin_read on public.store_orders;
+create policy store_orders_admin_read
+  on public.store_orders for select
+  to authenticated
+  using ((select public.has_store_admin_access()));
+
+drop policy if exists store_orders_admin_update on public.store_orders;
+create policy store_orders_admin_update
+  on public.store_orders for update
+  to authenticated
+  using ((select public.has_store_admin_access()))
+  with check ((select public.has_store_admin_access()));
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('payment-vouchers', 'payment-vouchers', false, 5242880, array['image/jpeg', 'image/png', 'image/webp'])
+on conflict (id) do update
+set public = false,
+    file_size_limit = excluded.file_size_limit,
+    allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists payment_vouchers_customer_upload on storage.objects;
+create policy payment_vouchers_customer_upload
+  on storage.objects for insert
+  to anon, authenticated
+  with check (
+    bucket_id = 'payment-vouchers'
+    and (storage.foldername(name))[1] ~* '^[0-9a-f-]{36}$'
+  );
+
+drop policy if exists payment_vouchers_admin_read on storage.objects;
+create policy payment_vouchers_admin_read
+  on storage.objects for select
+  to authenticated
+  using (
+    bucket_id = 'payment-vouchers'
+    and (select public.has_store_admin_access())
+  );
+
+drop policy if exists payment_vouchers_admin_delete on storage.objects;
+create policy payment_vouchers_admin_delete
+  on storage.objects for delete
+  to authenticated
+  using (
+    bucket_id = 'payment-vouchers'
+    and (select public.has_store_admin_access())
+  );

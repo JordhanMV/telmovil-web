@@ -1,7 +1,6 @@
 (function () {
   const CART_STORAGE_KEY = 'telmovil.store.cart.v1';
   // Se configura cuando el negocio indique el número internacional de WhatsApp.
-  const BUSINESS_WHATSAPP_NUMBER = '50588886842';
   const cartModal = document.getElementById('cart-modal');
   const cartDialog = cartModal?.querySelector('[role="dialog"]');
   const cartItemsEl = document.getElementById('cart-items');
@@ -11,6 +10,9 @@
   const checkoutForm = document.getElementById('checkout-form');
   const startCheckoutButton = document.getElementById('start-checkout');
   const addressField = document.getElementById('delivery-address-field');
+  const transferInstructions = document.getElementById('transfer-instructions');
+  const voucherInput = document.getElementById('transfer-voucher');
+  const confirmation = document.getElementById('order-confirmation');
   let products = Array.isArray(window.TelmovilProducts) ? window.TelmovilProducts : [];
   let cart = [];
   let closeTimer;
@@ -80,6 +82,11 @@
     if (!cartModal || !cartDialog) return;
     window.clearTimeout(closeTimer);
     renderCart();
+    confirmation?.classList.add('hidden');
+    checkoutForm?.classList.add('hidden');
+    if (checkoutForm) checkoutForm.style.display = 'none';
+    cartItemsEl?.classList.remove('hidden');
+    startCheckoutButton?.classList.remove('hidden');
     cartModal.classList.remove('hidden');
     cartModal.classList.add('flex');
     cartModal.setAttribute('aria-hidden', 'false');
@@ -183,6 +190,9 @@
   checkoutForm?.querySelectorAll('input[name="payment_method"]').forEach((radio) => {
     radio.addEventListener('change', () => {
       const pickup = radio.checked && radio.value === 'pickup_cash';
+      const transfer = radio.checked && radio.value === 'transfer';
+      transferInstructions?.classList.toggle('hidden', !transfer);
+      if (voucherInput) voucherInput.required = transfer;
       if (pickup) {
         addressField?.classList.add('hidden');
         const address = checkoutForm.elements.delivery_address;
@@ -195,40 +205,85 @@
     });
   });
 
-  checkoutForm?.addEventListener('submit', (event) => {
+  checkoutForm?.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (!validateStock()) {
       cartMessageEl.textContent = 'La disponibilidad cambió. Ajusta las cantidades antes de enviar el pedido.';
       return;
     }
-    const whatsapp = BUSINESS_WHATSAPP_NUMBER.replace(/\D/g, '');
-    if (!whatsapp) {
-      cartMessageEl.textContent = 'El carrito ya está listo, pero falta configurar el WhatsApp del negocio para recibir pedidos.';
+    const supabase = window.telmovilSupabase;
+    if (!supabase) {
+      cartMessageEl.textContent = 'No se pudo conectar con el sistema de pedidos. Inténtalo de nuevo más tarde.';
       return;
     }
     const data = new FormData(checkoutForm);
-    const lines = cart.map((item) => {
-      const product = productById(item.id);
-      return `• ${product.name} x${item.quantity}: $${(Number(product.price) * item.quantity).toFixed(2)}`;
-    });
-    const payment = data.get('payment_method');
-    const paymentLabels = {
-      transfer: 'Transferencia bancaria (coordinar datos)',
-      cash_delivery: 'Efectivo contra entrega',
-      pickup_cash: 'Retiro en local y pago en efectivo'
-    };
-    const message = [
-      'Hola Telmovil, quiero realizar este pedido:',
-      ...lines,
-      `Total: $${cartTotal().toFixed(2)}`,
-      `Nombre: ${data.get('customer_name')}`,
-      `Teléfono: ${data.get('customer_phone')}`,
-      `Entrega: ${payment === 'pickup_cash' ? 'Retiro en local' : data.get('delivery_address')}`,
-      `Forma de pago: ${paymentLabels[payment] || payment}`
-    ].join('\n');
-    window.location.href = `https://wa.me/${whatsapp}?text=${encodeURIComponent(message)}`;
-  });
+    const payment = String(data.get('payment_method') || '');
+    const file = voucherInput?.files?.[0] || null;
+    if (payment === 'transfer' && !file) {
+      cartMessageEl.textContent = 'Adjunta la foto o captura del comprobante de transferencia.';
+      return;
+    }
+    if (file && (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024)) {
+      cartMessageEl.textContent = 'El comprobante debe ser JPG, PNG o WebP y pesar 5 MB o menos.';
+      return;
+    }
+    const submitButton = checkoutForm.querySelector('[type="submit"]');
+    if (submitButton) submitButton.disabled = true;
+    cartMessageEl.textContent = 'Enviando la solicitud…';
+    try {
+      const orderId = crypto.randomUUID();
+      let voucherPath = null;
+      if (payment === 'transfer') {
+        const extensionByType = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+        voucherPath = `${orderId}/${crypto.randomUUID()}.${extensionByType[file.type]}`;
+        const { error: uploadError } = await supabase.storage
+          .from('payment-vouchers')
+          .upload(voucherPath, file, { contentType: file.type, upsert: false });
+        if (uploadError) throw uploadError;
+      }
+      const orderItems = cart.map((item) => {
+        const product = productById(item.id);
+        return {
+          product_id: String(product.id),
+          name: product.name,
+          quantity: item.quantity,
+          unit_price: Number(product.price),
+          line_total: Number(product.price) * item.quantity
+        };
+      });
+      const order = {
+        id: orderId,
+        customer_name: String(data.get('customer_name') || '').trim(),
+        customer_phone: String(data.get('customer_phone') || '').trim(),
+        delivery_address: payment === 'pickup_cash' ? '' : String(data.get('delivery_address') || '').trim(),
+        payment_method: payment,
+        items: orderItems,
+        total: cartTotal(),
+        voucher_path: voucherPath
+      };
+      const { error } = await supabase.from('store_orders').insert(order);
+      if (error) throw error;
 
+      cart = [];
+      renderCart();
+      checkoutForm.reset();
+      transferInstructions?.classList.add('hidden');
+      if (voucherInput) voucherInput.required = false;
+      addressField?.classList.remove('hidden');
+      if (checkoutForm.elements.delivery_address) checkoutForm.elements.delivery_address.required = true;
+      checkoutForm.classList.add('hidden');
+      checkoutForm.style.display = 'none';
+      confirmation?.classList.remove('hidden');
+      const code = document.getElementById('order-confirmation-code');
+      if (code) code.textContent = orderId.slice(0, 8).toUpperCase();
+      cartMessageEl.textContent = '';
+    } catch (error) {
+      console.error('No se pudo enviar la solicitud de compra.', error);
+      cartMessageEl.textContent = error.message || 'No se pudo enviar el pedido. Inténtalo de nuevo.';
+    } finally {
+      if (submitButton) submitButton.disabled = false;
+    }
+  });
   window.addEventListener('telmovil:catalog-ready', (event) => {
     products = Array.isArray(event.detail) ? event.detail : [];
     cart = cart.filter((item) => productById(item.id));

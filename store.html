@@ -570,15 +570,37 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         <label id="delivery-address-field" class="flex flex-col gap-1.5 font-label text-label-sm text-light-on-surface">Dirección o lugar de entrega
           <textarea name="delivery_address" required maxlength="300" rows="2" autocomplete="street-address" class="resize-y rounded-md border border-light-outline-variant bg-light-surface-container-low px-3 py-2.5 font-body text-body-md"></textarea>
         </label>
+        <div id="transfer-instructions" class="hidden rounded-lg border border-light-outline-variant bg-light-surface-container-low p-4">
+          <h4 class="font-label text-label-md uppercase text-light-on-surface">Datos para la transferencia</h4>
+          <p class="mt-2 rounded-md bg-light-error-container p-2 font-label text-label-sm text-light-on-error-container">DATOS DE PRUEBA. No realices transferencias a esta cuenta.</p>
+          <dl class="mt-2 grid grid-cols-1 gap-1 font-body text-body-sm text-light-on-surface-variant">
+            <div>Banco: <span id="bank-name">BANCO DE PRUEBA</span></div>
+            <div>Titular: <span id="bank-holder">TITULAR DE PRUEBA — NO REAL</span></div>
+            <div>Tipo de cuenta: <span id="bank-account-type">Cuenta de prueba</span></div>
+            <div>Número de cuenta: <span id="bank-account-number">0000000000</span></div>
+            <div>Moneda: <span id="bank-currency">NIO (simulado)</span></div>
+          </dl>
+          <label class="mt-4 flex flex-col gap-1.5 font-label text-label-sm text-light-on-surface">Foto o captura del comprobante
+            <input id="transfer-voucher" name="voucher" type="file" accept="image/jpeg,image/png,image/webp" class="rounded-md border border-light-outline-variant bg-white p-2 font-body text-body-sm">
+            <span class="font-body text-body-sm text-light-on-surface-variant">JPG, PNG o WebP, máximo 5 MB.</span>
+          </label>
+        </div>
         <fieldset class="flex flex-col gap-2">
           <legend class="mb-1 font-label text-label-sm text-light-on-surface">Forma de pago</legend>
           <label class="flex items-center gap-2 rounded-md border border-light-outline-variant p-3 font-body text-body-sm text-light-on-surface"><input type="radio" name="payment_method" value="transfer" required> Transferencia bancaria</label>
           <label class="flex items-center gap-2 rounded-md border border-light-outline-variant p-3 font-body text-body-sm text-light-on-surface"><input type="radio" name="payment_method" value="cash_delivery"> Efectivo contra entrega</label>
           <label class="flex items-center gap-2 rounded-md border border-light-outline-variant p-3 font-body text-body-sm text-light-on-surface"><input type="radio" name="payment_method" value="pickup_cash"> Retiro en local y pago en efectivo</label>
         </fieldset>
-        <p class="font-body text-body-sm text-light-on-surface-variant">El pedido se confirmará con la persona encargada. No se realiza ningún cobro en esta página.</p>
+        <p class="font-body text-body-sm text-light-on-surface-variant">El pedido quedará pendiente. Administración revisará la disponibilidad y, si corresponde, el comprobante antes de confirmarlo.</p>
         <button type="submit" class="mt-auto w-full rounded-full bg-lime-accent px-5 py-3 font-label text-label-md uppercase text-on-lime-accent">Enviar pedido</button>
       </form>
+      <div id="order-confirmation" class="hidden py-10 text-center" role="status" aria-live="polite">
+        <span class="material-symbols-outlined text-5xl text-light-primary" aria-hidden="true">check_circle</span>
+        <h3 class="mt-3 font-headline text-title-md uppercase text-light-on-surface">Solicitud recibida</h3>
+        <p class="mt-2 font-body text-body-md text-light-on-surface-variant">Administración revisará el pedido y se comunicará contigo.</p>
+        <p class="mt-3 font-label text-label-md text-light-on-surface">Código: <span id="order-confirmation-code"></span></p>
+        <button type="button" data-close-cart class="mt-6 rounded-full bg-lime-accent px-5 py-3 font-label text-label-md uppercase text-on-lime-accent">Cerrar</button>
+      </div>
     </section>
   </div>
 
