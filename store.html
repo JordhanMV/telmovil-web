@@ -565,6 +565,10 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         <label class="flex flex-col gap-1.5 font-label text-label-sm text-light-on-surface">Nombre completo
           <input name="customer_name" required maxlength="100" autocomplete="name" class="rounded-md border border-light-outline-variant bg-light-surface-container-low px-3 py-2.5 font-body text-body-md">
         </label>
+        <label class="flex flex-col gap-1.5 font-label text-label-sm text-light-on-surface">Cédula de identidad
+          <input name="customer_id" required minlength="6" maxlength="30" autocomplete="off" aria-describedby="customer-id-help" class="rounded-md border border-light-outline-variant bg-light-surface-container-low px-3 py-2.5 font-body text-body-md">
+          <span id="customer-id-help" class="font-body text-body-sm text-light-on-surface-variant">La usaremos para identificar y validar tu pedido.</span>
+        </label>
         <label class="flex flex-col gap-1.5 font-label text-label-sm text-light-on-surface">Teléfono
           <input name="customer_phone" required maxlength="30" autocomplete="tel" class="rounded-md border border-light-outline-variant bg-light-surface-container-low px-3 py-2.5 font-body text-body-md">
         </label>
@@ -575,7 +579,6 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         <fieldset class="flex flex-col gap-2">
           <legend class="mb-1 font-label text-label-sm text-light-on-surface">Forma de pago</legend>
           <label class="flex items-center gap-2 rounded-md border border-light-outline-variant p-3 font-body text-body-sm text-light-on-surface"><input type="radio" name="payment_method" value="transfer" required> Transferencia bancaria</label>
-          <label class="flex items-center gap-2 rounded-md border border-light-outline-variant p-3 font-body text-body-sm text-light-on-surface"><input type="radio" name="payment_method" value="cash_delivery"> Efectivo contra entrega</label>
           <label class="flex items-center gap-2 rounded-md border border-light-outline-variant p-3 font-body text-body-sm text-light-on-surface"><input type="radio" name="payment_method" value="pickup_cash"> Retiro en local y pago en efectivo</label>
         </fieldset>
         <p class="font-body text-body-sm text-light-on-surface-variant">El pedido quedará pendiente. Administración revisará la disponibilidad y, si corresponde, el comprobante antes de confirmarlo.</p>

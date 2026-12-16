@@ -57,9 +57,10 @@
     details.append(
       infoLine('Fecha', date),
       infoLine('Cliente', order.customer_name),
+      infoLine('Cédula', order.customer_id),
       infoLine('Teléfono', order.customer_phone),
       infoLine('Entrega', order.payment_method === 'pickup_cash' ? 'Retiro en local' : order.delivery_address),
-      infoLine('Pago', ({ transfer: 'Transferencia bancaria', cash_delivery: 'Efectivo contra entrega', pickup_cash: 'Retiro en local · efectivo' })[order.payment_method]),
+      infoLine('Pago', ({ transfer: 'Transferencia bancaria', pickup_cash: 'Retiro en local · efectivo', cash_delivery: 'Método anterior · efectivo' })[order.payment_method]),
       infoLine('Total', `$${Number(order.total).toFixed(2)}`)
     );
     card.append(details);

@@ -206,6 +206,7 @@ on conflict (user_id) do update set email = excluded.email;
 create table if not exists public.store_orders (
   id uuid primary key,
   customer_name text not null check (length(trim(customer_name)) between 2 and 100),
+  customer_id text check (customer_id is null or length(trim(customer_id)) between 6 and 30),
   customer_phone text not null check (length(trim(customer_phone)) between 5 and 30),
   delivery_address text not null default '' check (length(delivery_address) <= 300),
   payment_method text not null check (payment_method in ('transfer', 'cash_delivery', 'pickup_cash')),
@@ -222,6 +223,12 @@ create table if not exists public.store_orders (
     payment_method <> 'transfer' or split_part(voucher_path, '/', 1) = id::text
   )
 );
+
+-- Agrega la cédula sin borrar pedidos históricos creados antes de pedirla.
+alter table public.store_orders add column if not exists customer_id text;
+alter table public.store_orders drop constraint if exists store_orders_customer_id_check;
+alter table public.store_orders add constraint store_orders_customer_id_check
+  check (customer_id is null or length(trim(customer_id)) between 6 and 30);
 
 -- El pago por transferencia se habilita solo después de confirmar existencias.
 alter table public.store_orders alter column status set default 'pending_stock';
@@ -244,7 +251,7 @@ alter table public.store_orders add constraint transfer_requires_voucher
 
 alter table public.store_orders enable row level security;
 grant select on public.store_orders to authenticated;
-grant insert (id, customer_name, customer_phone, delivery_address, payment_method, items, total, voucher_path)
+grant insert (id, customer_name, customer_id, customer_phone, delivery_address, payment_method, items, total, voucher_path)
   on public.store_orders to anon, authenticated;
 grant update (stock_confirmed, voucher_verified, status)
   on public.store_orders to authenticated;
@@ -255,9 +262,12 @@ create policy store_orders_customer_insert
   to anon, authenticated
   with check (
     status = 'pending_stock'
+    and customer_id is not null
+    and length(trim(customer_id)) between 6 and 30
     and stock_confirmed = false
     and voucher_verified = false
     and voucher_path is null
+    and payment_method in ('transfer', 'pickup_cash')
   );
 
 drop policy if exists store_orders_admin_read on public.store_orders;

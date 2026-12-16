@@ -239,6 +239,7 @@
       const order = {
         id: orderId,
         customer_name: String(data.get('customer_name') || '').trim(),
+        customer_id: String(data.get('customer_id') || '').trim(),
         customer_phone: String(data.get('customer_phone') || '').trim(),
         delivery_address: payment === 'pickup_cash' ? '' : String(data.get('delivery_address') || '').trim(),
         payment_method: payment,
