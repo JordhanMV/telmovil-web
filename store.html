@@ -2,6 +2,32 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Tienda Telmovil &mdash; Dispositivos de &uacute;ltima generaci&oacute;n</title>
+  <style>
+    #product-detail-modal {
+      opacity: 0;
+      transition: opacity 240ms ease;
+    }
+    #product-detail-modal.is-open { opacity: 1; }
+    #product-detail-modal [data-close-product-modal] {
+      opacity: 0;
+      transition: opacity 240ms ease;
+    }
+    #product-detail-modal.is-open [data-close-product-modal] { opacity: 1; }
+    #product-detail-modal [role="dialog"] {
+      opacity: 0;
+      transform: translateY(14px) scale(.975);
+      transition: opacity 260ms ease, transform 260ms cubic-bezier(.22, 1, .36, 1);
+    }
+    #product-detail-modal.is-open [role="dialog"] {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #product-detail-modal,
+      #product-detail-modal [data-close-product-modal],
+      #product-detail-modal [role="dialog"] { transition-duration: 0.01ms; }
+    }
+  </style>
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
   <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
 globalThis.tailwind = globalThis.tailwind || {};
@@ -512,14 +538,19 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       const detailModal = document.getElementById('product-detail-modal');
       const detailDialog = detailModal?.querySelector('[role="dialog"]');
       let detailReturnFocus = null;
+      let modalCloseTimer = null;
 
       function closeProductDetails() {
         if (!detailModal) return;
-        detailModal.classList.add('hidden');
-        detailModal.classList.remove('flex');
+        window.clearTimeout(modalCloseTimer);
+        detailModal.classList.remove('is-open');
         detailModal.setAttribute('aria-hidden', 'true');
         document.body.classList.remove('overflow-hidden');
         detailReturnFocus?.focus();
+        modalCloseTimer = window.setTimeout(() => {
+          detailModal.classList.add('hidden');
+          detailModal.classList.remove('flex');
+        }, 270);
       }
 
       function setProductSpec(name, value) {
@@ -546,10 +577,12 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         setProductSpec('processor', product.processor || '');
         const addButton = document.getElementById('detail-add-to-bag');
         if (addButton) addButton.dataset.addToBag = product.name;
+        window.clearTimeout(modalCloseTimer);
         detailModal.classList.remove('hidden');
         detailModal.classList.add('flex');
         detailModal.setAttribute('aria-hidden', 'false');
         document.body.classList.add('overflow-hidden');
+        requestAnimationFrame(() => detailModal.classList.add('is-open'));
         detailDialog?.focus();
       }
 
