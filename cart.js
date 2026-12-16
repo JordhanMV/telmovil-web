@@ -10,9 +10,15 @@
   const checkoutForm = document.getElementById('checkout-form');
   const startCheckoutButton = document.getElementById('start-checkout');
   const addressField = document.getElementById('delivery-address-field');
-  const transferInstructions = document.getElementById('transfer-instructions');
-  const voucherInput = document.getElementById('transfer-voucher');
   const confirmation = document.getElementById('order-confirmation');
+  const trackerModal = document.getElementById('order-tracker-modal');
+  const trackerDialog = trackerModal?.querySelector('[role="dialog"]');
+  const trackerForm = document.getElementById('order-lookup-form');
+  const trackerFeedback = document.getElementById('order-tracker-feedback');
+  const trackerResult = document.getElementById('order-tracker-result');
+  const trackerTransferPanel = document.getElementById('tracker-transfer-panel');
+  const trackerVoucherForm = document.getElementById('tracker-voucher-form');
+  const trackerVoucherInput = document.getElementById('tracker-voucher');
   let products = Array.isArray(window.TelmovilProducts) ? window.TelmovilProducts : [];
   let cart = [];
   let closeTimer;
@@ -190,9 +196,6 @@
   checkoutForm?.querySelectorAll('input[name="payment_method"]').forEach((radio) => {
     radio.addEventListener('change', () => {
       const pickup = radio.checked && radio.value === 'pickup_cash';
-      const transfer = radio.checked && radio.value === 'transfer';
-      transferInstructions?.classList.toggle('hidden', !transfer);
-      if (voucherInput) voucherInput.required = transfer;
       if (pickup) {
         addressField?.classList.add('hidden');
         const address = checkoutForm.elements.delivery_address;
@@ -218,29 +221,11 @@
     }
     const data = new FormData(checkoutForm);
     const payment = String(data.get('payment_method') || '');
-    const file = voucherInput?.files?.[0] || null;
-    if (payment === 'transfer' && !file) {
-      cartMessageEl.textContent = 'Adjunta la foto o captura del comprobante de transferencia.';
-      return;
-    }
-    if (file && (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024)) {
-      cartMessageEl.textContent = 'El comprobante debe ser JPG, PNG o WebP y pesar 5 MB o menos.';
-      return;
-    }
     const submitButton = checkoutForm.querySelector('[type="submit"]');
     if (submitButton) submitButton.disabled = true;
     cartMessageEl.textContent = 'Enviando la solicitud…';
     try {
       const orderId = crypto.randomUUID();
-      let voucherPath = null;
-      if (payment === 'transfer') {
-        const extensionByType = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
-        voucherPath = `${orderId}/${crypto.randomUUID()}.${extensionByType[file.type]}`;
-        const { error: uploadError } = await supabase.storage
-          .from('payment-vouchers')
-          .upload(voucherPath, file, { contentType: file.type, upsert: false });
-        if (uploadError) throw uploadError;
-      }
       const orderItems = cart.map((item) => {
         const product = productById(item.id);
         return {
@@ -259,23 +244,31 @@
         payment_method: payment,
         items: orderItems,
         total: cartTotal(),
-        voucher_path: voucherPath
+        voucher_path: null
       };
       const { error } = await supabase.from('store_orders').insert(order);
       if (error) throw error;
 
       cart = [];
       renderCart();
+      const customerPhone = String(data.get('customer_phone') || '').trim();
       checkoutForm.reset();
-      transferInstructions?.classList.add('hidden');
-      if (voucherInput) voucherInput.required = false;
       addressField?.classList.remove('hidden');
       if (checkoutForm.elements.delivery_address) checkoutForm.elements.delivery_address.required = true;
       checkoutForm.classList.add('hidden');
       checkoutForm.style.display = 'none';
       confirmation?.classList.remove('hidden');
       const code = document.getElementById('order-confirmation-code');
-      if (code) code.textContent = orderId.slice(0, 8).toUpperCase();
+      if (code) code.textContent = orderId;
+      const trackButton = document.getElementById('track-new-order');
+      if (trackButton) {
+        trackButton.dataset.orderId = orderId;
+        trackButton.dataset.customerPhone = customerPhone;
+      }
+      const hint = document.getElementById('order-confirmation-hint');
+      if (hint) hint.textContent = payment === 'transfer'
+        ? 'Guarda el folio. No transfieras todavía: primero confirmaremos que el producto está disponible.'
+        : 'Guarda el folio y consúltalo para ver cuándo se confirma la disponibilidad.';
       cartMessageEl.textContent = '';
     } catch (error) {
       console.error('No se pudo enviar la solicitud de compra.', error);
@@ -284,6 +277,139 @@
       if (submitButton) submitButton.disabled = false;
     }
   });
+  let trackerPolling;
+  let lastTrackedOrder = null;
+
+  function openOrderTracker(orderId = '', customerPhone = '') {
+    if (!trackerModal || !trackerDialog) return;
+    window.clearInterval(trackerPolling);
+    trackerResult?.classList.add('hidden');
+    trackerTransferPanel?.classList.add('hidden');
+    trackerFeedback.textContent = '';
+    document.getElementById('lookup-order-id').value = orderId;
+    document.getElementById('lookup-order-phone').value = customerPhone;
+    trackerModal.classList.remove('hidden');
+    trackerModal.classList.add('flex');
+    trackerModal.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('overflow-hidden');
+    trackerDialog.focus();
+  }
+
+  function closeOrderTracker() {
+    if (!trackerModal) return;
+    trackerModal.classList.add('hidden');
+    trackerModal.classList.remove('flex');
+    trackerModal.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('overflow-hidden');
+    window.clearInterval(trackerPolling);
+  }
+
+  async function refreshTrackedOrder() {
+    const orderId = document.getElementById('lookup-order-id')?.value.trim();
+    const phone = document.getElementById('lookup-order-phone')?.value.trim();
+    if (!orderId || !phone) return;
+    const supabase = window.telmovilSupabase;
+    if (!supabase) throw new Error('No se pudo conectar con el sistema de pedidos.');
+    const { data, error } = await supabase.rpc('get_store_order_status', {
+      p_order_id: orderId,
+      p_customer_phone: phone
+    });
+    if (error) throw error;
+    const order = Array.isArray(data) ? data[0] : data;
+    if (!order) throw new Error('No encontramos un pedido con ese folio y teléfono. Revisa los datos.');
+    lastTrackedOrder = order;
+
+    const statusLabels = {
+      pending_stock: 'Estamos confirmando que el producto esté disponible. No transfieras todavía.',
+      awaiting_payment: 'Producto disponible. Puedes realizar la transferencia y subir el comprobante aquí.',
+      payment_review: 'Recibimos el comprobante. Administración está verificando el pago.',
+      approved: 'Pedido aprobado. La persona encargada se comunicará contigo para coordinar la entrega.',
+      rejected: 'El pedido fue rechazado. Comunícate con Telmovil para más información.'
+    };
+    trackerResult.replaceChildren();
+    trackerResult.classList.remove('hidden');
+    const title = document.createElement('h3');
+    title.className = 'font-headline text-title-md uppercase text-light-on-surface';
+    title.textContent = `Pedido ${order.order_id}`;
+    const status = document.createElement('p');
+    status.className = 'mt-2 font-body text-body-md text-light-on-surface-variant';
+    status.textContent = statusLabels[order.order_status] || 'Estado del pedido actualizado.';
+    const total = document.createElement('p');
+    total.className = 'mt-2 font-label text-label-md text-light-on-surface';
+    total.textContent = `Total: $${Number(order.total).toFixed(2)}`;
+    const items = document.createElement('ul');
+    items.className = 'mt-2 list-disc pl-5 font-body text-body-sm text-light-on-surface-variant';
+    (Array.isArray(order.items) ? order.items : []).forEach((item) => {
+      const line = document.createElement('li');
+      line.textContent = `${item.name} × ${item.quantity}`;
+      items.append(line);
+    });
+    trackerResult.append(title, status, total, items);
+    trackerTransferPanel?.classList.toggle('hidden', !(order.payment_method === 'transfer' && order.order_status === 'awaiting_payment'));
+    trackerFeedback.textContent = '';
+  }
+
+  document.getElementById('open-order-tracker')?.addEventListener('click', () => openOrderTracker());
+  document.getElementById('track-new-order')?.addEventListener('click', (event) => {
+    const button = event.currentTarget;
+    closeCart();
+    openOrderTracker(button.dataset.orderId, button.dataset.customerPhone);
+    trackerForm?.requestSubmit();
+  });
+  trackerModal?.querySelectorAll('[data-close-order-tracker]').forEach((button) => button.addEventListener('click', closeOrderTracker));
+  trackerForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    trackerFeedback.textContent = 'Consultando pedido…';
+    try {
+      await refreshTrackedOrder();
+      window.clearInterval(trackerPolling);
+      trackerPolling = window.setInterval(() => refreshTrackedOrder().catch((error) => {
+        trackerFeedback.textContent = error.message;
+      }), 15000);
+    } catch (error) {
+      trackerResult?.classList.add('hidden');
+      trackerTransferPanel?.classList.add('hidden');
+      trackerFeedback.textContent = error.message || 'No se pudo consultar el pedido.';
+    }
+  });
+  trackerVoucherForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const file = trackerVoucherInput?.files?.[0];
+    if (!lastTrackedOrder || lastTrackedOrder.order_status !== 'awaiting_payment') return;
+    if (!file || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+      trackerFeedback.textContent = 'Adjunta una imagen JPG, PNG o WebP de máximo 5 MB.';
+      return;
+    }
+    const button = trackerVoucherForm.querySelector('[type="submit"]');
+    if (button) button.disabled = true;
+    trackerFeedback.textContent = 'Subiendo el comprobante…';
+    try {
+      const extension = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[file.type];
+      const path = `${lastTrackedOrder.order_id}/${crypto.randomUUID()}.${extension}`;
+      const { error: uploadError } = await window.telmovilSupabase.storage
+        .from('payment-vouchers')
+        .upload(path, file, { contentType: file.type, upsert: false });
+      if (uploadError) throw uploadError;
+      const { data, error } = await window.telmovilSupabase.rpc('submit_store_order_voucher', {
+        p_order_id: lastTrackedOrder.order_id,
+        p_customer_phone: document.getElementById('lookup-order-phone').value.trim(),
+        p_voucher_path: path
+      });
+      if (error) throw error;
+      if (data !== true) throw new Error('No se pudo asociar el comprobante. Vuelve a consultar el pedido.');
+      trackerVoucherForm.reset();
+      trackerFeedback.textContent = 'Comprobante enviado. Administración lo revisará.';
+      await refreshTrackedOrder();
+    } catch (error) {
+      trackerFeedback.textContent = error.message || 'No se pudo enviar el comprobante.';
+    } finally {
+      if (button) button.disabled = false;
+    }
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && trackerModal && !trackerModal.classList.contains('hidden')) closeOrderTracker();
+  });
+
   window.addEventListener('telmovil:catalog-ready', (event) => {
     products = Array.isArray(event.detail) ? event.detail : [];
     cart = cart.filter((item) => productById(item.id));

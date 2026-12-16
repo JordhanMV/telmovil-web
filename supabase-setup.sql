@@ -212,7 +212,8 @@ create table if not exists public.store_orders (
   items jsonb not null check (jsonb_typeof(items) = 'array' and jsonb_array_length(items) > 0),
   total numeric(10, 2) not null check (total > 0),
   voucher_path text,
-  status text not null default 'pending_review' check (status in ('pending_review', 'approved', 'rejected')),
+  status text not null default 'pending_stock'
+    check (status in ('pending_stock', 'awaiting_payment', 'payment_review', 'approved', 'rejected')),
   stock_confirmed boolean not null default false,
   voucher_verified boolean not null default false,
   created_at timestamptz not null default now(),
@@ -221,6 +222,25 @@ create table if not exists public.store_orders (
     payment_method <> 'transfer' or split_part(voucher_path, '/', 1) = id::text
   )
 );
+
+-- El pago por transferencia se habilita solo después de confirmar existencias.
+alter table public.store_orders alter column status set default 'pending_stock';
+alter table public.store_orders drop constraint if exists store_orders_status_check;
+alter table public.store_orders drop constraint if exists transfer_requires_voucher;
+update public.store_orders
+set status = case
+  when payment_method = 'transfer' and voucher_path is not null then 'payment_review'
+  else 'pending_stock'
+end
+where status = 'pending_review';
+alter table public.store_orders add constraint store_orders_status_check
+  check (status in ('pending_stock', 'awaiting_payment', 'payment_review', 'approved', 'rejected'));
+alter table public.store_orders add constraint transfer_requires_voucher
+  check (
+    payment_method <> 'transfer'
+    or status in ('pending_stock', 'awaiting_payment', 'rejected')
+    or voucher_path is not null
+  );
 
 alter table public.store_orders enable row level security;
 grant select on public.store_orders to authenticated;
@@ -234,10 +254,10 @@ create policy store_orders_customer_insert
   on public.store_orders for insert
   to anon, authenticated
   with check (
-    status = 'pending_review'
+    status = 'pending_stock'
     and stock_confirmed = false
     and voucher_verified = false
-    and (payment_method <> 'transfer' or voucher_path is not null)
+    and voucher_path is null
   );
 
 drop policy if exists store_orders_admin_read on public.store_orders;
@@ -286,3 +306,73 @@ create policy payment_vouchers_admin_delete
     bucket_id = 'payment-vouchers'
     and (select public.has_store_admin_access())
   );
+
+create or replace function public.get_store_order_status(
+  p_order_id uuid,
+  p_customer_phone text
+)
+returns table (
+  order_id uuid,
+  order_status text,
+  payment_method text,
+  stock_confirmed boolean,
+  voucher_verified boolean,
+  items jsonb,
+  total numeric,
+  created_at timestamptz
+)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select o.id, o.status, o.payment_method, o.stock_confirmed,
+         o.voucher_verified, o.items, o.total, o.created_at
+  from public.store_orders as o
+  where o.id = p_order_id
+    and pg_catalog.regexp_replace(o.customer_phone, '[^0-9]', '', 'g')
+        = pg_catalog.regexp_replace(p_customer_phone, '[^0-9]', '', 'g');
+$$;
+
+revoke all on function public.get_store_order_status(uuid, text) from public;
+grant execute on function public.get_store_order_status(uuid, text) to anon, authenticated;
+
+create or replace function public.submit_store_order_voucher(
+  p_order_id uuid,
+  p_customer_phone text,
+  p_voucher_path text
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if p_order_id is null or p_customer_phone is null or p_voucher_path is null
+     or p_voucher_path !~* (
+    '^' || p_order_id::text || '/[0-9a-f-]{36}[.](jpg|png|webp)$'
+  ) then
+    return false;
+  end if;
+
+  update public.store_orders as o
+  set voucher_path = p_voucher_path,
+      status = 'payment_review'
+  where o.id = p_order_id
+    and o.payment_method = 'transfer'
+    and o.status = 'awaiting_payment'
+    and pg_catalog.regexp_replace(o.customer_phone, '[^0-9]', '', 'g')
+        = pg_catalog.regexp_replace(p_customer_phone, '[^0-9]', '', 'g')
+    and exists (
+      select 1
+      from storage.objects as f
+      where f.bucket_id = 'payment-vouchers'
+        and f.name = p_voucher_path
+    );
+
+  return found;
+end;
+$$;
+
+revoke all on function public.submit_store_order_voucher(uuid, text, text) from public;
+grant execute on function public.submit_store_order_voucher(uuid, text, text) to anon, authenticated;

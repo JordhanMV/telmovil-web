@@ -40,7 +40,14 @@
     title.textContent = `Pedido ${String(order.id).slice(0, 8).toUpperCase()}`;
     const status = document.createElement('span');
     status.className = 'rounded-full bg-light-surface-container-high px-3 py-1 font-label text-label-sm text-light-on-surface';
-    status.textContent = order.status === 'approved' ? 'Aprobado' : order.status === 'rejected' ? 'Rechazado' : 'Pendiente de revisión';
+    const statusLabels = {
+      pending_stock: 'Pendiente de confirmar inventario',
+      awaiting_payment: 'Inventario confirmado · esperando comprobante',
+      payment_review: 'Comprobante en revisión',
+      approved: 'Aprobado',
+      rejected: 'Rechazado'
+    };
+    status.textContent = statusLabels[order.status] || 'Pendiente de revisión';
     header.append(title, status);
     card.append(header);
 
@@ -69,12 +76,12 @@
     });
     card.append(itemTitle, itemList);
 
-    if (order.payment_method === 'transfer') {
+    if (order.payment_method === 'transfer' && order.voucher_path) {
       const proofTitle = document.createElement('p');
       proofTitle.className = 'mt-4 font-label text-label-sm uppercase text-light-on-surface';
       proofTitle.textContent = 'Comprobante de transferencia';
       card.append(proofTitle);
-      if (order.voucher_path) {
+      {
         const { data, error } = await supabase.storage.from('payment-vouchers').createSignedUrl(order.voucher_path, 3600);
         if (data?.signedUrl && !error) {
           const proofLink = document.createElement('a');
@@ -98,28 +105,42 @@
       }
     }
 
-    if (order.status === 'pending_review') {
+    if (['pending_stock', 'awaiting_payment', 'payment_review'].includes(order.status)) {
       const reviews = document.createElement('div');
       reviews.className = 'mt-5 flex flex-col gap-3 border-t border-light-outline-variant pt-4 sm:flex-row sm:flex-wrap';
       let approveButton = null;
-      const stockLabel = document.createElement('label');
-      stockLabel.className = 'flex items-center gap-2 font-body text-body-sm text-light-on-surface';
-      const stockCheckbox = document.createElement('input');
-      stockCheckbox.type = 'checkbox';
-      stockCheckbox.checked = order.stock_confirmed === true;
-      stockCheckbox.addEventListener('change', async () => {
-        stockCheckbox.disabled = true;
-        try {
-          await saveOrderUpdate(order, { stock_confirmed: stockCheckbox.checked });
-          if (approveButton) approveButton.disabled = !order.stock_confirmed || (order.payment_method === 'transfer' && !order.voucher_verified);
-        }
-        catch (error) { stockCheckbox.checked = !stockCheckbox.checked; setFeedback(error.message, true); }
-        finally { stockCheckbox.disabled = false; }
-      });
-      stockLabel.append(stockCheckbox, document.createTextNode('Confirmé disponibilidad en tienda'));
-      reviews.append(stockLabel);
+      if (order.status === 'pending_stock' || (order.status === 'payment_review' && !order.stock_confirmed)) {
+        const stockLabel = document.createElement('label');
+        stockLabel.className = 'flex items-center gap-2 font-body text-body-sm text-light-on-surface';
+        const stockCheckbox = document.createElement('input');
+        stockCheckbox.type = 'checkbox';
+        stockCheckbox.checked = order.stock_confirmed === true;
+        stockCheckbox.addEventListener('change', async () => {
+          stockCheckbox.disabled = true;
+          const patch = { stock_confirmed: stockCheckbox.checked };
+          const notifyTransferCustomer = order.payment_method === 'transfer'
+            && order.status === 'pending_stock'
+            && stockCheckbox.checked;
+          if (notifyTransferCustomer) patch.status = 'awaiting_payment';
+          try {
+            await saveOrderUpdate(order, patch);
+            if (notifyTransferCustomer) {
+              setFeedback('Disponibilidad confirmada. El cliente ya puede consultar y pagar el pedido.');
+              await loadOrders();
+            } else if (order.status === 'payment_review' && stockCheckbox.checked) {
+              setFeedback('Disponibilidad confirmada. Ya puedes revisar el comprobante y aprobar el pedido.');
+              await loadOrders();
+            } else if (approveButton) {
+              approveButton.disabled = !order.stock_confirmed;
+            }
+          } catch (error) { stockCheckbox.checked = !stockCheckbox.checked; setFeedback(error.message, true); }
+          finally { stockCheckbox.disabled = false; }
+        });
+        stockLabel.append(stockCheckbox, document.createTextNode('Confirmé disponibilidad en tienda'));
+        reviews.append(stockLabel);
+      }
 
-      if (order.payment_method === 'transfer') {
+      if (order.payment_method === 'transfer' && order.status === 'payment_review') {
         const voucherLabel = document.createElement('label');
         voucherLabel.className = 'flex items-center gap-2 font-body text-body-sm text-light-on-surface';
         const voucherCheckbox = document.createElement('input');
@@ -140,30 +161,45 @@
 
       const actions = document.createElement('div');
       actions.className = 'mt-4 flex gap-2';
-      const approve = document.createElement('button');
-      approveButton = approve;
-      approve.type = 'button';
-      approve.textContent = 'Aprobar pedido';
-      approve.disabled = !order.stock_confirmed || (order.payment_method === 'transfer' && !order.voucher_verified);
-      approve.className = 'rounded-full bg-lime-accent px-4 py-2 font-label text-label-sm text-on-lime-accent disabled:opacity-50';
-      const reject = document.createElement('button');
-      reject.type = 'button';
-      reject.textContent = 'Rechazar';
-      reject.className = 'rounded-full border border-light-outline-variant px-4 py-2 font-label text-label-sm text-light-error';
-      for (const [button, nextStatus] of [[approve, 'approved'], [reject, 'rejected']]) {
-        button.addEventListener('click', async () => {
-          button.disabled = true;
+      const pendingApproval = order.payment_method === 'transfer'
+        ? order.status === 'payment_review'
+        : order.status === 'pending_stock';
+      if (pendingApproval) {
+        const approve = document.createElement('button');
+        approveButton = approve;
+        approve.type = 'button';
+        approve.textContent = 'Aprobar pedido';
+        approve.disabled = !order.stock_confirmed || (order.payment_method === 'transfer' && !order.voucher_verified);
+        approve.className = 'rounded-full bg-lime-accent px-4 py-2 font-label text-label-sm text-on-lime-accent disabled:opacity-50';
+        actions.append(approve);
+        approve.addEventListener('click', async () => {
+          approve.disabled = true;
           try {
-            await saveOrderUpdate(order, { status: nextStatus });
+            await saveOrderUpdate(order, { status: 'approved' });
             setFeedback(`Pedido ${String(order.id).slice(0, 8).toUpperCase()} actualizado.`);
             await loadOrders();
           } catch (error) {
             setFeedback(error.message || 'No se pudo actualizar el pedido.', true);
-            button.disabled = false;
+            approve.disabled = false;
           }
         });
       }
-      actions.append(approve, reject);
+      const reject = document.createElement('button');
+      reject.type = 'button';
+      reject.textContent = 'Rechazar';
+      reject.className = 'rounded-full border border-light-outline-variant px-4 py-2 font-label text-label-sm text-light-error';
+      reject.addEventListener('click', async () => {
+        reject.disabled = true;
+        try {
+          await saveOrderUpdate(order, { status: 'rejected' });
+          setFeedback(`Pedido ${String(order.id).slice(0, 8).toUpperCase()} rechazado.`);
+          await loadOrders();
+        } catch (error) {
+          setFeedback(error.message || 'No se pudo rechazar el pedido.', true);
+          reject.disabled = false;
+        }
+      });
+      actions.append(reject);
       card.append(reviews, actions);
     }
     return card;
