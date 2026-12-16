@@ -98,11 +98,17 @@
 
   async function deleteProduct(productId, imageUrl) {
     if (!window.telmovilSupabase) throw new Error('Supabase no está configurado.');
-    const { error } = await window.telmovilSupabase
+    if (!productId) throw new Error('No se encontró el identificador del producto. Recarga Administración e inténtalo de nuevo.');
+    const { data, error } = await window.telmovilSupabase
       .from('products')
       .delete()
-      .eq('id', productId);
+      .eq('id', productId)
+      .select('id')
+      .maybeSingle();
     if (error) throw error;
+    if (!data) {
+      throw new Error('Supabase no eliminó el producto. Revisa que la política products_admin_delete esté aplicada y que tu cuenta tenga acceso de administración.');
+    }
 
     // La eliminación del registro ya quedó guardada; si la imagen no se puede
     // quitar por permisos, el producto igualmente desaparece del catálogo.

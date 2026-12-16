@@ -667,6 +667,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
                 </tbody>
               </table>
             </div>
+            <p id="inventory-feedback" class="font-body text-body-sm text-light-on-surface-variant" role="status" aria-live="polite"></p>
           </section>
 
           <section id="admin-access-panel" class="hidden rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/50 p-6 md:p-7 flex flex-col gap-5" hidden>
@@ -744,7 +745,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         const delBtn = row.querySelector('.delete-row-btn');
         if (delBtn) {
           delBtn.addEventListener('click', async () => {
-            const feedback = document.getElementById('upload-feedback');
+            const feedback = document.getElementById('inventory-feedback');
             delBtn.disabled = true;
             try {
               await window.TelmovilCatalog.deleteProduct(row.dataset.productId, row.dataset.imageUrl);
@@ -763,7 +764,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         if (stockBtn) {
           stockBtn.addEventListener('click', async () => {
             const input = row.querySelector('.stock-input');
-            const feedback = document.getElementById('upload-feedback');
+            const feedback = document.getElementById('inventory-feedback');
             const stock = Number(input?.value);
             if (!Number.isInteger(stock) || stock < 0) {
               if (feedback) feedback.textContent = 'La cantidad debe ser un número entero igual o mayor que cero.';
