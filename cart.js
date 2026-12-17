@@ -25,6 +25,7 @@
   const customerAuthForm = document.getElementById('customer-auth-form');
   const customerRecoveryPanel = document.getElementById('customer-recovery-panel');
   const customerSessionPanel = document.getElementById('customer-session-panel');
+  const customerOrdersPanel = document.getElementById('customer-orders-panel');
   const customerAccountFeedback = document.getElementById('customer-account-feedback');
   const customerOrdersList = document.getElementById('customer-orders-list');
   const customerAccountButtonLabel = document.getElementById('customer-account-button-label');
@@ -451,6 +452,7 @@
   function showCustomerPasswordRecovery() {
     customerAuthPanel?.classList.add('hidden');
     customerSessionPanel?.classList.add('hidden');
+    customerOrdersPanel?.classList.add('hidden');
     customerRecoveryPanel?.classList.remove('hidden');
     setCustomerAccountFeedback('Escribe una contraseña nueva de al menos 8 caracteres.');
   }
@@ -485,6 +487,7 @@
   async function refreshCustomerOrders() {
     if (!customerUser || !customerOrdersList || !window.telmovilSupabase) return;
     customerOrdersList.replaceChildren();
+    const countBadge = document.getElementById('customer-orders-count');
     setCustomerAccountFeedback('Cargando tus pedidos…');
     try {
       const { data, error } = await window.telmovilSupabase
@@ -495,18 +498,49 @@
         .limit(25);
       if (error) throw error;
       if (!data?.length) {
-        setCustomerAccountFeedback('Todavía no hay pedidos vinculados a esta cuenta.');
+        if (countBadge) countBadge.textContent = '0 pedidos';
+        const empty = document.createElement('div');
+        empty.className = 'flex flex-col items-center rounded-2xl border border-light-outline-variant/50 bg-light-surface-container-low px-5 py-8 text-center md:px-8 md:py-10';
+        const icon = document.createElement('span');
+        icon.className = 'inline-flex h-14 w-14 items-center justify-center rounded-full bg-light-secondary-container text-light-primary';
+        icon.setAttribute('aria-hidden', 'true');
+        const iconSymbol = document.createElement('span');
+        iconSymbol.className = 'material-symbols-outlined text-headline-sm';
+        iconSymbol.textContent = 'receipt_long';
+        icon.append(iconSymbol);
+        const title = document.createElement('p');
+        title.className = 'mt-4 font-label text-label-md text-light-primary';
+        title.textContent = 'Todavía no hay pedidos vinculados a tu cuenta.';
+        const description = document.createElement('p');
+        description.className = 'mt-1 max-w-md font-body text-body-sm text-light-on-surface-variant';
+        description.textContent = 'Cuando solicites un dispositivo con tu sesión iniciada, podrás consultar aquí el estado de tu pedido.';
+        const explore = document.createElement('a');
+        explore.href = './store.html#catalog';
+        explore.className = 'mt-5 inline-flex items-center gap-3 rounded-full bg-lime-accent py-1.5 pl-5 pr-1.5 font-label text-label-sm uppercase text-on-lime-accent';
+        explore.append(document.createTextNode('Explorar tienda'));
+        const arrowCircle = document.createElement('span');
+        arrowCircle.className = 'inline-flex h-8 w-8 items-center justify-center rounded-full bg-on-lime-accent text-light-surface-container-lowest';
+        const arrow = document.createElement('span');
+        arrow.className = 'material-symbols-outlined text-body-md';
+        arrow.setAttribute('aria-hidden', 'true');
+        arrow.textContent = 'arrow_forward';
+        arrowCircle.append(arrow);
+        explore.append(arrowCircle);
+        empty.append(icon, title, description, explore);
+        customerOrdersList.append(empty);
+        setCustomerAccountFeedback('');
         return;
       }
 
+      if (countBadge) countBadge.textContent = data.length === 1 ? '1 pedido' : `${data.length} pedidos`;
       data.forEach((order) => {
         const card = document.createElement('article');
-        card.className = 'rounded-lg border border-light-outline-variant bg-light-surface-container-low p-4';
+        card.className = 'rounded-xl border border-light-outline-variant/70 bg-light-surface-container-low p-4';
         const folio = document.createElement('p');
         folio.className = 'break-all font-label text-label-sm text-light-on-surface';
-        folio.textContent = `Folio: ${order.id}`;
+        folio.textContent = `Pedido ${String(order.id).slice(0, 8).toUpperCase()}`;
         const status = document.createElement('p');
-        status.className = 'mt-1 font-body text-body-sm text-light-on-surface-variant';
+        status.className = 'mt-1 inline-flex rounded-full bg-light-secondary-container px-3 py-1 font-label text-label-sm text-light-primary';
         status.textContent = customerOrderStatusLabels[order.status] || 'Estado actualizado';
         const summary = document.createElement('p');
         summary.className = 'mt-1 font-body text-body-sm text-light-on-surface-variant';
@@ -514,7 +548,7 @@
         summary.textContent = `${itemNames} · Total: $${Number(order.total).toFixed(2)}`;
         const viewButton = document.createElement('button');
         viewButton.type = 'button';
-        viewButton.className = 'mt-3 rounded-full border border-light-outline-variant px-4 py-2 font-label text-label-sm text-light-on-surface';
+        viewButton.className = 'mt-3 self-start rounded-full bg-lime-accent px-4 py-2 font-label text-label-sm text-on-lime-accent';
         viewButton.textContent = 'Ver pedido';
         viewButton.addEventListener('click', () => {
           closeCustomerAccount();
@@ -524,7 +558,7 @@
         card.append(folio, status, summary, viewButton);
         customerOrdersList.append(card);
       });
-      setCustomerAccountFeedback(`${data.length} pedido(s) vinculados a tu cuenta.`);
+      setCustomerAccountFeedback('');
     } catch (error) {
       console.error('No se pudieron cargar los pedidos de la cuenta.', error);
       setCustomerAccountFeedback(error.message || 'No se pudieron cargar tus pedidos.', true);
@@ -536,11 +570,25 @@
     const isSignedIn = Boolean(customerUser);
     customerAuthPanel?.classList.toggle('hidden', isSignedIn);
     customerSessionPanel?.classList.toggle('hidden', !isSignedIn);
+    customerOrdersPanel?.classList.toggle('hidden', !isSignedIn);
     customerRecoveryPanel?.classList.add('hidden');
     if (customerAccountButtonLabel) customerAccountButtonLabel.textContent = isSignedIn ? 'Cuenta' : 'Mi cuenta';
     document.getElementById('open-customer-account')?.setAttribute('aria-label', isSignedIn ? `Mi cuenta: ${customerUser.email || 'sesión iniciada'}` : 'Mi cuenta');
     const emailLabel = document.getElementById('customer-session-email');
     if (emailLabel) emailLabel.textContent = customerUser?.email || 'Cuenta de cliente';
+    const identity = String(customerUser?.user_metadata?.full_name || customerUser?.email || 'Telmovil').split('@')[0].trim();
+    const initials = identity.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => Array.from(part)[0]).join('').toUpperCase() || 'TM';
+    const initialsBadge = document.getElementById('customer-account-initials');
+    if (initialsBadge) initialsBadge.textContent = initials;
+    const verified = Boolean(customerUser?.email_confirmed_at || customerUser?.confirmed_at);
+    const verificationBadge = document.getElementById('customer-session-status');
+    if (verificationBadge) {
+      verificationBadge.textContent = verified ? 'Verificada' : 'Correo pendiente';
+      verificationBadge.classList.toggle('bg-hero-periwinkle/25', verified);
+      verificationBadge.classList.toggle('text-light-inverse-on-surface', verified);
+      verificationBadge.classList.toggle('bg-light-error-container', !verified);
+      verificationBadge.classList.toggle('text-light-on-error-container', !verified);
+    }
     const savedName = String(customerUser?.user_metadata?.full_name || '').trim();
     const orderName = checkoutForm?.elements.customer_name;
     if (isSignedIn && savedName && orderName && !orderName.value) orderName.value = savedName;
