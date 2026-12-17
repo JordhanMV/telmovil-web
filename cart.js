@@ -541,10 +541,19 @@
     document.getElementById('open-customer-account')?.setAttribute('aria-label', isSignedIn ? `Mi cuenta: ${customerUser.email || 'sesión iniciada'}` : 'Mi cuenta');
     const emailLabel = document.getElementById('customer-session-email');
     if (emailLabel) emailLabel.textContent = customerUser?.email || 'Cuenta de cliente';
+    const savedName = String(customerUser?.user_metadata?.full_name || '').trim();
+    const orderName = checkoutForm?.elements.customer_name;
+    if (isSignedIn && savedName && orderName && !orderName.value) orderName.value = savedName;
     if (isSignedIn && customerAccountModal && !customerAccountModal.classList.contains('hidden')) refreshCustomerOrders();
   }
 
-  document.getElementById('open-customer-account')?.addEventListener('click', openCustomerAccount);
+  document.getElementById('open-customer-account')?.addEventListener('click', () => {
+    if (!customerUser) {
+      window.location.href = './Login.html';
+      return;
+    }
+    openCustomerAccount();
+  });
   customerAccountModal?.querySelectorAll('[data-close-customer-account]').forEach((button) => button.addEventListener('click', closeCustomerAccount));
   customerAuthToggle?.addEventListener('click', () => setCustomerAuthMode(customerAuthMode === 'login' ? 'signup' : 'login'));
   document.getElementById('refresh-customer-orders')?.addEventListener('click', refreshCustomerOrders);
@@ -638,7 +647,7 @@
       const { error } = await window.telmovilSupabase.auth.signOut();
       if (error) throw error;
       customerOrdersList?.replaceChildren();
-      setCustomerAccountFeedback('Sesión cerrada.');
+      window.location.href = './Login.html';
     } catch (error) {
       setCustomerAccountFeedback(error.message || 'No se pudo cerrar la sesión.', true);
     }
@@ -655,6 +664,10 @@
         return;
       }
       applyCustomerSession(data.session);
+      if (data.session && new URLSearchParams(window.location.search).get('cuenta') === '1') {
+        openCustomerAccount();
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }
       const hashParams = new URLSearchParams(window.location.hash.slice(1));
       if (data.session && hashParams.get('type') === 'recovery') {
         openCustomerAccount();
