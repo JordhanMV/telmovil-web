@@ -19,6 +19,17 @@
   const trackerTransferPanel = document.getElementById('tracker-transfer-panel');
   const trackerVoucherForm = document.getElementById('tracker-voucher-form');
   const trackerVoucherInput = document.getElementById('tracker-voucher');
+  const customerAccountModal = document.getElementById('customer-account-modal');
+  const customerAccountDialog = customerAccountModal?.querySelector('[role="dialog"]');
+  const customerAuthPanel = document.getElementById('customer-auth-panel');
+  const customerAuthForm = document.getElementById('customer-auth-form');
+  const customerRecoveryPanel = document.getElementById('customer-recovery-panel');
+  const customerSessionPanel = document.getElementById('customer-session-panel');
+  const customerAccountFeedback = document.getElementById('customer-account-feedback');
+  const customerOrdersList = document.getElementById('customer-orders-list');
+  const customerAccountButtonLabel = document.getElementById('customer-account-button-label');
+  let customerUser = null;
+  let customerAuthMode = 'login';
   let products = Array.isArray(window.TelmovilProducts) ? window.TelmovilProducts : [];
   let cart = [];
   let closeTimer;
@@ -225,6 +236,8 @@
     if (submitButton) submitButton.disabled = true;
     cartMessageEl.textContent = 'Enviando la solicitud…';
     try {
+      const { data: authState, error: authError } = await supabase.auth.getSession();
+      if (authError) throw authError;
       const orderId = crypto.randomUUID();
       const orderItems = cart.map((item) => {
         const product = productById(item.id);
@@ -240,6 +253,7 @@
         id: orderId,
         customer_name: String(data.get('customer_name') || '').trim(),
         customer_id: String(data.get('customer_id') || '').trim(),
+        customer_user_id: authState.session?.user?.id || null,
         customer_phone: String(data.get('customer_phone') || '').trim(),
         delivery_address: payment === 'pickup_cash' ? '' : String(data.get('delivery_address') || '').trim(),
         payment_method: payment,
@@ -410,6 +424,256 @@
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && trackerModal && !trackerModal.classList.contains('hidden')) closeOrderTracker();
   });
+
+  const customerAuthEmail = document.getElementById('customer-auth-email');
+  const customerAuthPassword = document.getElementById('customer-auth-password');
+  const customerAuthSubmit = document.getElementById('customer-auth-submit');
+  const customerAuthToggle = document.getElementById('customer-auth-toggle');
+  const customerRecoveryForm = document.getElementById('customer-recovery-form');
+  const customerNewPassword = document.getElementById('customer-new-password');
+
+  function setCustomerAccountFeedback(message, isError = false) {
+    if (!customerAccountFeedback) return;
+    customerAccountFeedback.textContent = message;
+    customerAccountFeedback.classList.toggle('text-light-error', isError);
+    customerAccountFeedback.classList.toggle('text-light-primary', !isError);
+  }
+
+  function setCustomerAuthMode(mode) {
+    customerAuthMode = mode;
+    const isSignup = mode === 'signup';
+    if (customerAuthSubmit) customerAuthSubmit.textContent = isSignup ? 'Crear cuenta' : 'Iniciar sesión';
+    if (customerAuthToggle) customerAuthToggle.textContent = isSignup ? 'Ya tengo una cuenta' : 'Crear una cuenta';
+    if (customerAuthPassword) customerAuthPassword.autocomplete = isSignup ? 'new-password' : 'current-password';
+    setCustomerAccountFeedback('');
+  }
+
+  function showCustomerPasswordRecovery() {
+    customerAuthPanel?.classList.add('hidden');
+    customerSessionPanel?.classList.add('hidden');
+    customerRecoveryPanel?.classList.remove('hidden');
+    setCustomerAccountFeedback('Escribe una contraseña nueva de al menos 8 caracteres.');
+  }
+
+  function openCustomerAccount() {
+    if (!customerAccountModal || !customerAccountDialog) return;
+    customerAccountModal.classList.remove('hidden');
+    customerAccountModal.classList.add('flex');
+    customerAccountModal.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('overflow-hidden');
+    customerAccountDialog.focus();
+    setCustomerAccountFeedback('');
+    if (customerUser) refreshCustomerOrders();
+  }
+
+  function closeCustomerAccount() {
+    if (!customerAccountModal) return;
+    customerAccountModal.classList.add('hidden');
+    customerAccountModal.classList.remove('flex');
+    customerAccountModal.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('overflow-hidden');
+  }
+
+  const customerOrderStatusLabels = {
+    pending_stock: 'Confirmando disponibilidad',
+    awaiting_payment: 'Disponible · esperando transferencia',
+    payment_review: 'Comprobante en revisión',
+    approved: 'Aprobado',
+    rejected: 'Rechazado'
+  };
+
+  async function refreshCustomerOrders() {
+    if (!customerUser || !customerOrdersList || !window.telmovilSupabase) return;
+    customerOrdersList.replaceChildren();
+    setCustomerAccountFeedback('Cargando tus pedidos…');
+    try {
+      const { data, error } = await window.telmovilSupabase
+        .from('store_orders')
+        .select('id, customer_phone, status, payment_method, items, total, created_at')
+        .eq('customer_user_id', customerUser.id)
+        .order('created_at', { ascending: false })
+        .limit(25);
+      if (error) throw error;
+      if (!data?.length) {
+        setCustomerAccountFeedback('Todavía no hay pedidos vinculados a esta cuenta.');
+        return;
+      }
+
+      data.forEach((order) => {
+        const card = document.createElement('article');
+        card.className = 'rounded-lg border border-light-outline-variant bg-light-surface-container-low p-4';
+        const folio = document.createElement('p');
+        folio.className = 'break-all font-label text-label-sm text-light-on-surface';
+        folio.textContent = `Folio: ${order.id}`;
+        const status = document.createElement('p');
+        status.className = 'mt-1 font-body text-body-sm text-light-on-surface-variant';
+        status.textContent = customerOrderStatusLabels[order.status] || 'Estado actualizado';
+        const summary = document.createElement('p');
+        summary.className = 'mt-1 font-body text-body-sm text-light-on-surface-variant';
+        const itemNames = (Array.isArray(order.items) ? order.items : []).map((item) => `${item.name} × ${item.quantity}`).join(', ');
+        summary.textContent = `${itemNames} · Total: $${Number(order.total).toFixed(2)}`;
+        const viewButton = document.createElement('button');
+        viewButton.type = 'button';
+        viewButton.className = 'mt-3 rounded-full border border-light-outline-variant px-4 py-2 font-label text-label-sm text-light-on-surface';
+        viewButton.textContent = 'Ver pedido';
+        viewButton.addEventListener('click', () => {
+          closeCustomerAccount();
+          openOrderTracker(order.id, order.customer_phone);
+          trackerForm?.requestSubmit();
+        });
+        card.append(folio, status, summary, viewButton);
+        customerOrdersList.append(card);
+      });
+      setCustomerAccountFeedback(`${data.length} pedido(s) vinculados a tu cuenta.`);
+    } catch (error) {
+      console.error('No se pudieron cargar los pedidos de la cuenta.', error);
+      setCustomerAccountFeedback(error.message || 'No se pudieron cargar tus pedidos.', true);
+    }
+  }
+
+  function applyCustomerSession(session) {
+    customerUser = session?.user || null;
+    const isSignedIn = Boolean(customerUser);
+    customerAuthPanel?.classList.toggle('hidden', isSignedIn);
+    customerSessionPanel?.classList.toggle('hidden', !isSignedIn);
+    customerRecoveryPanel?.classList.add('hidden');
+    if (customerAccountButtonLabel) customerAccountButtonLabel.textContent = isSignedIn ? 'Cuenta' : 'Mi cuenta';
+    document.getElementById('open-customer-account')?.setAttribute('aria-label', isSignedIn ? `Mi cuenta: ${customerUser.email || 'sesión iniciada'}` : 'Mi cuenta');
+    const emailLabel = document.getElementById('customer-session-email');
+    if (emailLabel) emailLabel.textContent = customerUser?.email || 'Cuenta de cliente';
+    if (isSignedIn && customerAccountModal && !customerAccountModal.classList.contains('hidden')) refreshCustomerOrders();
+  }
+
+  document.getElementById('open-customer-account')?.addEventListener('click', openCustomerAccount);
+  customerAccountModal?.querySelectorAll('[data-close-customer-account]').forEach((button) => button.addEventListener('click', closeCustomerAccount));
+  customerAuthToggle?.addEventListener('click', () => setCustomerAuthMode(customerAuthMode === 'login' ? 'signup' : 'login'));
+  document.getElementById('refresh-customer-orders')?.addEventListener('click', refreshCustomerOrders);
+
+  customerAuthForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const supabase = window.telmovilSupabase;
+    if (!supabase) {
+      setCustomerAccountFeedback('No hay conexión con Supabase. Inténtalo de nuevo.', true);
+      return;
+    }
+    const email = customerAuthEmail.value.trim().toLowerCase();
+    const password = customerAuthPassword.value;
+    const button = customerAuthForm.querySelector('[type="submit"]');
+    if (button) button.disabled = true;
+    setCustomerAccountFeedback(customerAuthMode === 'signup' ? 'Creando tu cuenta…' : 'Iniciando sesión…');
+    try {
+      if (customerAuthMode === 'signup') {
+        const { data, error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: { emailRedirectTo: `${window.location.origin}${window.location.pathname}` }
+        });
+        if (error) throw error;
+        if (data.session) {
+          applyCustomerSession(data.session);
+          setCustomerAccountFeedback('Cuenta creada. Ya puedes vincular tus pedidos a esta cuenta.');
+        } else {
+          setCustomerAccountFeedback('Revisa tu correo y confirma la cuenta; después podrás iniciar sesión.');
+        }
+      } else {
+        const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+        applyCustomerSession(data.session);
+        setCustomerAccountFeedback('Sesión iniciada.');
+      }
+    } catch (error) {
+      console.error('No se pudo completar el acceso de cliente.', error);
+      const reason = String(error?.message || '').toLowerCase();
+      const message = reason.includes('invalid login credentials')
+        ? 'Correo o contraseña incorrectos.'
+        : reason.includes('email not confirmed')
+          ? 'Confirma tu correo desde el mensaje que te enviamos.'
+          : error.message || 'No se pudo completar el acceso.';
+      setCustomerAccountFeedback(message, true);
+    } finally {
+      if (button) button.disabled = false;
+    }
+  });
+
+  document.getElementById('customer-password-reset')?.addEventListener('click', async () => {
+    const supabase = window.telmovilSupabase;
+    const email = customerAuthEmail?.value.trim().toLowerCase();
+    if (!email) {
+      setCustomerAccountFeedback('Escribe tu correo para enviarte el enlace de recuperación.', true);
+      customerAuthEmail?.focus();
+      return;
+    }
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: `${window.location.origin}${window.location.pathname}`
+      });
+      if (error) throw error;
+      setCustomerAccountFeedback('Si existe una cuenta con ese correo, recibirás un enlace para cambiar la contraseña.');
+    } catch (error) {
+      setCustomerAccountFeedback(error.message || 'No se pudo enviar el enlace de recuperación.', true);
+    }
+  });
+
+  customerRecoveryForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const password = customerNewPassword.value;
+    if (password.length < 8) {
+      setCustomerAccountFeedback('La contraseña debe tener al menos 8 caracteres.', true);
+      return;
+    }
+    try {
+      const { error } = await window.telmovilSupabase.auth.updateUser({ password });
+      if (error) throw error;
+      const { data } = await window.telmovilSupabase.auth.getSession();
+      applyCustomerSession(data.session);
+      customerRecoveryForm.reset();
+      setCustomerAccountFeedback('Contraseña actualizada.');
+    } catch (error) {
+      setCustomerAccountFeedback(error.message || 'No se pudo actualizar la contraseña.', true);
+    }
+  });
+
+  document.getElementById('customer-sign-out')?.addEventListener('click', async () => {
+    try {
+      const { error } = await window.telmovilSupabase.auth.signOut();
+      if (error) throw error;
+      customerOrdersList?.replaceChildren();
+      setCustomerAccountFeedback('Sesión cerrada.');
+    } catch (error) {
+      setCustomerAccountFeedback(error.message || 'No se pudo cerrar la sesión.', true);
+    }
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && customerAccountModal && !customerAccountModal.classList.contains('hidden')) closeCustomerAccount();
+  });
+
+  if (window.telmovilSupabase) {
+    window.telmovilSupabase.auth.getSession().then(({ data, error }) => {
+      if (error) {
+        setCustomerAccountFeedback('No se pudo verificar la sesión de cliente.', true);
+        return;
+      }
+      applyCustomerSession(data.session);
+      const hashParams = new URLSearchParams(window.location.hash.slice(1));
+      if (data.session && hashParams.get('type') === 'recovery') {
+        openCustomerAccount();
+        showCustomerPasswordRecovery();
+      }
+    }).catch((error) => setCustomerAccountFeedback(error.message || 'No se pudo verificar la sesión.', true));
+
+    window.telmovilSupabase.auth.onAuthStateChange((event, session) => {
+      window.setTimeout(() => {
+        if (event === 'PASSWORD_RECOVERY' && session) {
+          applyCustomerSession(null);
+          openCustomerAccount();
+          showCustomerPasswordRecovery();
+        } else {
+          applyCustomerSession(session);
+        }
+      }, 0);
+    });
+  }
 
   window.addEventListener('telmovil:catalog-ready', (event) => {
     products = Array.isArray(event.detail) ? event.detail : [];
