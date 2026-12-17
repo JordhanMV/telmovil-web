@@ -166,7 +166,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   </style>
 </head>
 <body class="bg-light-surface text-light-on-surface font-body antialiased selection:bg-lime-accent selection:text-on-lime-accent">
-  <div class="min-h-[884px] flex flex-col justify-between relative overflow-x-hidden bg-gradient-to-b from-light-surface-container-low via-light-surface to-light-surface-container-low" data-stitch-vh="min-h-[884px]===min-h-screen">
+  <div class="min-h-screen flex flex-col justify-between relative overflow-x-hidden bg-gradient-to-b from-light-surface-container-low via-light-surface to-light-surface-container-low">
 
     <!-- Atmospheric Background Blur Orbs -->
     <div aria-hidden="true" class="pointer-events-none absolute -top-16 -left-16 w-64 h-64 rounded-full bg-hero-periwinkle/25 blur-3xl"></div>
@@ -191,15 +191,16 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     <main class="relative z-10 flex-1 px-gutter-md py-4 flex flex-col justify-center gap-5">
 
       <!-- Top Banner -->
-      <div class="flex flex-col gap-2">
+      <div class="flex flex-col items-center gap-2 text-center">
         <span class="font-label text-label-md uppercase tracking-widest text-light-primary" data-design-text-token="label-md">TELMOVIL ID</span>
         <h1 class="font-display text-display-lg-mobile uppercase text-light-on-surface text-balance" data-design-text-token="display-lg-mobile">
-          ÚNETE A LA FAMILIA <span class="text-hero-periwinkle">TELMOVIL</span>
+          Tu cuenta, tus pedidos
         </h1>
+        <p class="max-w-sm font-body text-body-md text-light-on-surface-variant">Accede de forma segura y consulta tus compras en un solo lugar.</p>
       </div>
 
       <!-- Centered Auth Card -->
-      <section class="rounded-xl bg-light-surface-container-lowest/90 backdrop-blur-md border border-light-outline-variant/60 p-5 flex flex-col gap-5">
+      <section class="rounded-2xl bg-light-surface-container-lowest/95 backdrop-blur-xl border border-white/80 p-5 shadow-2xl shadow-hero-periwinkle/10 flex flex-col gap-5">
 
         <!-- Mode Switcher Tabs -->
         <div id="auth-tabs" role="tablist" aria-label="Modo de acceso" class="grid grid-cols-2 p-1 rounded-full bg-light-surface-container">
