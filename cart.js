@@ -9,7 +9,6 @@
   const cartMessageEl = document.getElementById('cart-message');
   const checkoutForm = document.getElementById('checkout-form');
   const startCheckoutButton = document.getElementById('start-checkout');
-  const addressField = document.getElementById('delivery-address-field');
   const confirmation = document.getElementById('order-confirmation');
   const trackerModal = document.getElementById('order-tracker-modal');
   const trackerDialog = trackerModal?.querySelector('[role="dialog"]');
@@ -17,6 +16,14 @@
   const trackerFeedback = document.getElementById('order-tracker-feedback');
   const trackerResult = document.getElementById('order-tracker-result');
   const trackerTransferPanel = document.getElementById('tracker-transfer-panel');
+  const fulfillmentPanel = document.getElementById('order-fulfillment-panel');
+  const fulfillmentForm = document.getElementById('order-fulfillment-form');
+  const fulfillmentStatus = document.getElementById('fulfillment-status');
+  const fulfillmentMethod = document.getElementById('fulfillment-method');
+  const pickupBranchField = document.getElementById('pickup-branch-field');
+  const pickupBranch = document.getElementById('pickup-branch');
+  const deliveryAddressField = document.getElementById('delivery-address-field');
+  const fulfillmentAddress = document.getElementById('fulfillment-address');
   const trackerVoucherForm = document.getElementById('tracker-voucher-form');
   const trackerVoucherInput = document.getElementById('tracker-voucher');
   const customerAccountModal = document.getElementById('customer-account-modal');
@@ -205,21 +212,6 @@
     }
   });
 
-  checkoutForm?.querySelectorAll('input[name="payment_method"]').forEach((radio) => {
-    radio.addEventListener('change', () => {
-      const pickup = radio.checked && radio.value === 'pickup_cash';
-      if (pickup) {
-        addressField?.classList.add('hidden');
-        const address = checkoutForm.elements.delivery_address;
-        if (address) address.required = false;
-      } else if (radio.checked) {
-        addressField?.classList.remove('hidden');
-        const address = checkoutForm.elements.delivery_address;
-        if (address) address.required = true;
-      }
-    });
-  });
-
   checkoutForm?.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (!validateStock()) {
@@ -256,7 +248,7 @@
         customer_id: String(data.get('customer_id') || '').trim(),
         customer_user_id: authState.session?.user?.id || null,
         customer_phone: String(data.get('customer_phone') || '').trim(),
-        delivery_address: payment === 'pickup_cash' ? '' : String(data.get('delivery_address') || '').trim(),
+        delivery_address: '',
         payment_method: payment,
         items: orderItems,
         total: cartTotal(),
@@ -269,8 +261,6 @@
       renderCart();
       const customerPhone = String(data.get('customer_phone') || '').trim();
       checkoutForm.reset();
-      addressField?.classList.remove('hidden');
-      if (checkoutForm.elements.delivery_address) checkoutForm.elements.delivery_address.required = true;
       checkoutForm.classList.add('hidden');
       checkoutForm.style.display = 'none';
       confirmation?.classList.remove('hidden');
@@ -301,6 +291,9 @@
     window.clearInterval(trackerPolling);
     trackerResult?.classList.add('hidden');
     trackerTransferPanel?.classList.add('hidden');
+    fulfillmentPanel?.classList.add('hidden');
+    fulfillmentForm?.reset();
+    fulfillmentMethod?.dispatchEvent(new Event('change'));
     trackerFeedback.textContent = '';
     document.getElementById('lookup-order-id').value = orderId;
     document.getElementById('lookup-order-phone').value = customerPhone;
@@ -339,7 +332,7 @@
       pending_stock: 'Estamos confirmando que el producto esté disponible. No transfieras todavía.',
       awaiting_payment: 'Producto disponible. Puedes realizar la transferencia y subir el comprobante aquí.',
       payment_review: 'Recibimos el comprobante. Administración está verificando el pago.',
-      approved: 'Pedido aprobado. La persona encargada se comunicará contigo para coordinar la entrega.',
+      approved: 'Pedido aprobado. Ya puedes elegir la sucursal o la forma de entrega aquí abajo.',
       rejected: 'El pedido fue rechazado. Comunícate con Telmovil para más información.'
     };
     trackerResult.replaceChildren();
@@ -362,8 +355,77 @@
     });
     trackerResult.append(title, status, total, items);
     trackerTransferPanel?.classList.toggle('hidden', !(order.payment_method === 'transfer' && order.order_status === 'awaiting_payment'));
+    if (fulfillmentPanel) {
+      const isApproved = order.order_status === 'approved';
+      fulfillmentPanel.classList.toggle('hidden', !isApproved);
+      const hasChoice = Boolean(order.fulfillment_method);
+      const canChangePickup = order.fulfillment_method === 'pickup' && !order.pickup_branch_confirmed;
+      fulfillmentForm?.classList.toggle('hidden', !isApproved || (hasChoice && !canChangePickup));
+      if (fulfillmentStatus) {
+        if (!hasChoice) {
+          fulfillmentStatus.textContent = order.payment_method === 'pickup_cash'
+            ? 'Elige la sucursal donde retirarás y pagarás en efectivo.'
+            : 'Elige retiro en sucursal o entrega a domicilio.';
+        } else if (order.fulfillment_method === 'pickup') {
+          fulfillmentStatus.textContent = order.pickup_branch_confirmed
+            ? `Retiro en ${order.pickup_branch}: sucursal y disponibilidad confirmadas.`
+            : `Elegiste retirar en ${order.pickup_branch}. Administración está confirmando el inventario; puedes cambiar de sucursal mientras no esté confirmado. Espera la confirmación antes de ir.`;
+        } else {
+          fulfillmentStatus.textContent = `Entrega a domicilio en: ${order.delivery_address}`;
+        }
+      }
+      if (fulfillmentMethod && (!hasChoice || canChangePickup)) {
+        const deliveryOption = fulfillmentMethod.querySelector('option[value="delivery"]');
+        if (deliveryOption) deliveryOption.disabled = order.payment_method === 'pickup_cash';
+        if (!fulfillmentMethod.value && hasChoice) {
+          fulfillmentMethod.value = order.fulfillment_method;
+          if (pickupBranch && order.fulfillment_method === 'pickup') pickupBranch.value = order.pickup_branch || '';
+          fulfillmentMethod.dispatchEvent(new Event('change'));
+        }
+      }
+    }
     trackerFeedback.textContent = '';
   }
+
+  fulfillmentMethod?.addEventListener('change', () => {
+    const pickup = fulfillmentMethod.value === 'pickup';
+    pickupBranchField?.classList.toggle('hidden', !pickup);
+    pickupBranchField?.classList.toggle('flex', pickup);
+    deliveryAddressField?.classList.toggle('hidden', pickup || !fulfillmentMethod.value);
+    deliveryAddressField?.classList.toggle('flex', !pickup && Boolean(fulfillmentMethod.value));
+    if (pickupBranch) pickupBranch.required = pickup;
+    if (fulfillmentAddress) fulfillmentAddress.required = !pickup && Boolean(fulfillmentMethod.value);
+  });
+
+  fulfillmentForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!lastTrackedOrder || lastTrackedOrder.order_status !== 'approved') return;
+    const method = fulfillmentMethod?.value || '';
+    const branch = method === 'pickup' ? (pickupBranch?.value || '') : '';
+    const address = method === 'delivery' ? (fulfillmentAddress?.value || '').trim() : '';
+    const button = fulfillmentForm.querySelector('[type="submit"]');
+    if (button) button.disabled = true;
+    trackerFeedback.textContent = 'Guardando la forma de entrega…';
+    try {
+      const { data, error } = await window.telmovilSupabase.rpc('set_store_order_fulfillment', {
+        p_order_id: lastTrackedOrder.order_id,
+        p_customer_phone: document.getElementById('lookup-order-phone').value.trim(),
+        p_fulfillment_method: method,
+        p_pickup_branch: branch || null,
+        p_delivery_address: address
+      });
+      if (error) throw error;
+      if (data !== true) throw new Error('No se pudo guardar. Verifica el folio y vuelve a consultar el pedido.');
+      fulfillmentForm.reset();
+      fulfillmentMethod?.dispatchEvent(new Event('change'));
+      trackerFeedback.textContent = 'Forma de entrega guardada. Administración confirmará la disponibilidad de la sucursal.';
+      await refreshTrackedOrder();
+    } catch (error) {
+      trackerFeedback.textContent = error.message || 'No se pudo guardar la forma de entrega.';
+    } finally {
+      if (button) button.disabled = false;
+    }
+  });
 
   document.getElementById('open-order-tracker')?.addEventListener('click', () => openOrderTracker());
   document.getElementById('track-new-order')?.addEventListener('click', (event) => {
@@ -385,6 +447,7 @@
     } catch (error) {
       trackerResult?.classList.add('hidden');
       trackerTransferPanel?.classList.add('hidden');
+      fulfillmentPanel?.classList.add('hidden');
       trackerFeedback.textContent = error.message || 'No se pudo consultar el pedido.';
     }
   });

@@ -59,11 +59,42 @@
       infoLine('Cliente', order.customer_name),
       infoLine('Cédula', order.customer_id),
       infoLine('Teléfono', order.customer_phone),
-      infoLine('Entrega', order.payment_method === 'pickup_cash' ? 'Retiro en local' : order.delivery_address),
-      infoLine('Pago', ({ transfer: 'Transferencia bancaria', pickup_cash: 'Retiro en local · efectivo', cash_delivery: 'Método anterior · efectivo' })[order.payment_method]),
+      infoLine('Entrega', !order.fulfillment_method
+        ? (order.status === 'approved' ? 'Pendiente de elección del cliente' : 'Se elige después de aprobar')
+        : order.fulfillment_method === 'pickup'
+          ? `Retiro en ${order.pickup_branch}${order.pickup_branch_confirmed ? ' · sucursal confirmada' : ' · disponibilidad por confirmar'}`
+          : `Domicilio: ${order.delivery_address}`),
+      infoLine('Pago', ({ transfer: 'Transferencia bancaria', pickup_cash: 'Efectivo al retirar', cash_delivery: 'Método anterior · efectivo' })[order.payment_method]),
       infoLine('Total', `$${Number(order.total).toFixed(2)}`)
     );
     card.append(details);
+
+    if (order.status === 'approved' && order.fulfillment_method === 'pickup') {
+      const branchConfirmation = document.createElement('label');
+      branchConfirmation.className = 'mt-4 flex items-start gap-2 rounded-md border border-light-outline-variant p-3 font-body text-body-sm text-light-on-surface';
+      const branchCheckbox = document.createElement('input');
+      branchCheckbox.type = 'checkbox';
+      branchCheckbox.checked = order.pickup_branch_confirmed === true;
+      branchCheckbox.className = 'mt-1';
+      branchCheckbox.addEventListener('change', async () => {
+        branchCheckbox.disabled = true;
+        const newValue = branchCheckbox.checked;
+        try {
+          await saveOrderUpdate(order, { pickup_branch_confirmed: newValue });
+          setFeedback(newValue
+            ? `Disponibilidad confirmada en ${order.pickup_branch}. El cliente ya puede retirarlo.`
+            : `Se quitó la confirmación de disponibilidad en ${order.pickup_branch}.`);
+          await loadOrders();
+        } catch (error) {
+          branchCheckbox.checked = !newValue;
+          setFeedback(error.message || 'No se pudo guardar la confirmación de sucursal.', true);
+        } finally {
+          branchCheckbox.disabled = false;
+        }
+      });
+      branchConfirmation.append(branchCheckbox, document.createTextNode(` Verifiqué el inventario y la disponibilidad en ${order.pickup_branch}`));
+      card.append(branchConfirmation);
+    }
 
     const itemTitle = document.createElement('p');
     itemTitle.className = 'mt-4 font-label text-label-sm uppercase text-light-on-surface';

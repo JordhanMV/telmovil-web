@@ -228,9 +228,27 @@ create table if not exists public.store_orders (
 -- Agrega la cédula sin borrar pedidos históricos creados antes de pedirla.
 alter table public.store_orders add column if not exists customer_id text;
 alter table public.store_orders add column if not exists customer_user_id uuid references auth.users(id) on delete set null;
+alter table public.store_orders add column if not exists fulfillment_method text;
+alter table public.store_orders add column if not exists pickup_branch text;
+alter table public.store_orders add column if not exists pickup_branch_confirmed boolean not null default false;
 alter table public.store_orders drop constraint if exists store_orders_customer_id_check;
 alter table public.store_orders add constraint store_orders_customer_id_check
   check (customer_id is null or length(trim(customer_id)) between 6 and 30);
+alter table public.store_orders drop constraint if exists store_orders_fulfillment_check;
+alter table public.store_orders add constraint store_orders_fulfillment_check check (
+  (fulfillment_method is null and pickup_branch is null and pickup_branch_confirmed = false)
+  or (
+    fulfillment_method = 'pickup'
+    and pickup_branch in ('Plaza España', 'Plaza Nogales', 'Camino Oriente', 'Carretera Sur', 'La Colonia', 'Metrocentro', 'Multicentro')
+    and delivery_address = ''
+  )
+  or (
+    fulfillment_method = 'delivery'
+    and pickup_branch is null
+    and pickup_branch_confirmed = false
+    and length(trim(delivery_address)) between 5 and 300
+  )
+);
 
 -- El pago por transferencia se habilita solo después de confirmar existencias.
 alter table public.store_orders alter column status set default 'pending_stock';
@@ -255,7 +273,7 @@ alter table public.store_orders enable row level security;
 grant select on public.store_orders to authenticated;
 grant insert (id, customer_name, customer_id, customer_user_id, customer_phone, delivery_address, payment_method, items, total, voucher_path)
   on public.store_orders to anon, authenticated;
-grant update (stock_confirmed, voucher_verified, status)
+grant update (stock_confirmed, voucher_verified, status, pickup_branch_confirmed)
   on public.store_orders to authenticated;
 
 drop policy if exists store_orders_customer_insert on public.store_orders;
@@ -270,6 +288,10 @@ create policy store_orders_customer_insert
     and stock_confirmed = false
     and voucher_verified = false
     and voucher_path is null
+    and fulfillment_method is null
+    and pickup_branch is null
+    and pickup_branch_confirmed = false
+    and delivery_address = ''
     and payment_method in ('transfer', 'pickup_cash')
   );
 
@@ -326,7 +348,8 @@ create policy payment_vouchers_admin_delete
     and (select public.has_store_admin_access())
   );
 
-create or replace function public.get_store_order_status(
+drop function if exists public.get_store_order_status(uuid, text);
+create function public.get_store_order_status(
   p_order_id uuid,
   p_customer_phone text
 )
@@ -338,7 +361,11 @@ returns table (
   voucher_verified boolean,
   items jsonb,
   total numeric,
-  created_at timestamptz
+  created_at timestamptz,
+  delivery_address text,
+  fulfillment_method text,
+  pickup_branch text,
+  pickup_branch_confirmed boolean
 )
 language sql
 stable
@@ -346,7 +373,9 @@ security definer
 set search_path = ''
 as $$
   select o.id, o.status, o.payment_method, o.stock_confirmed,
-         o.voucher_verified, o.items, o.total, o.created_at
+         o.voucher_verified, o.items, o.total, o.created_at,
+         o.delivery_address, o.fulfillment_method, o.pickup_branch,
+         o.pickup_branch_confirmed
   from public.store_orders as o
   where o.id = p_order_id
     and (
@@ -361,6 +390,66 @@ $$;
 
 revoke all on function public.get_store_order_status(uuid, text) from public;
 grant execute on function public.get_store_order_status(uuid, text) to anon, authenticated;
+
+create or replace function public.set_store_order_fulfillment(
+  p_order_id uuid,
+  p_customer_phone text,
+  p_fulfillment_method text,
+  p_pickup_branch text,
+  p_delivery_address text
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if p_order_id is null or p_customer_phone is null
+     or p_fulfillment_method is null
+     or p_fulfillment_method not in ('pickup', 'delivery') then
+    return false;
+  end if;
+
+  if p_fulfillment_method = 'pickup' and (p_pickup_branch is null or p_pickup_branch not in (
+    'Plaza España', 'Plaza Nogales', 'Camino Oriente', 'Carretera Sur',
+    'La Colonia', 'Metrocentro', 'Multicentro'
+  )) then
+    return false;
+  end if;
+
+  if p_fulfillment_method = 'delivery'
+     and (p_pickup_branch is not null or p_delivery_address is null
+       or pg_catalog.length(pg_catalog.btrim(p_delivery_address)) not between 5 and 300) then
+    return false;
+  end if;
+
+  update public.store_orders as o
+  set fulfillment_method = p_fulfillment_method,
+      pickup_branch = case when p_fulfillment_method = 'pickup' then p_pickup_branch else null end,
+      delivery_address = case when p_fulfillment_method = 'delivery' then pg_catalog.btrim(p_delivery_address) else '' end,
+      pickup_branch_confirmed = false
+  where o.id = p_order_id
+    and o.status = 'approved'
+    and (
+      o.fulfillment_method is null
+      or (o.fulfillment_method = 'pickup' and o.pickup_branch_confirmed = false)
+    )
+    and (o.payment_method <> 'pickup_cash' or p_fulfillment_method = 'pickup')
+    and (
+      o.customer_user_id = (select auth.uid())
+      or (
+        o.customer_user_id is null
+        and pg_catalog.regexp_replace(o.customer_phone, '[^0-9]', '', 'g')
+            = pg_catalog.regexp_replace(p_customer_phone, '[^0-9]', '', 'g')
+      )
+    );
+
+  return found;
+end;
+$$;
+
+revoke all on function public.set_store_order_fulfillment(uuid, text, text, text, text) from public;
+grant execute on function public.set_store_order_fulfillment(uuid, text, text, text, text) to anon, authenticated;
 
 create or replace function public.submit_store_order_voucher(
   p_order_id uuid,
@@ -407,3 +496,5 @@ $$;
 
 revoke all on function public.submit_store_order_voucher(uuid, text, text) from public;
 grant execute on function public.submit_store_order_voucher(uuid, text, text) to anon, authenticated;
+
+notify pgrst, 'reload schema';

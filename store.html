@@ -577,14 +577,11 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         <label class="flex flex-col gap-1.5 font-label text-label-sm text-light-on-surface">Teléfono
           <input name="customer_phone" required maxlength="30" autocomplete="tel" class="rounded-md border border-light-outline-variant bg-light-surface-container-low px-3 py-2.5 font-body text-body-md">
         </label>
-        <label id="delivery-address-field" class="flex flex-col gap-1.5 font-label text-label-sm text-light-on-surface">Dirección o lugar de entrega
-          <textarea name="delivery_address" required maxlength="300" rows="2" autocomplete="street-address" class="resize-y rounded-md border border-light-outline-variant bg-light-surface-container-low px-3 py-2.5 font-body text-body-md"></textarea>
-        </label>
-        <p class="rounded-md bg-light-surface-container-low p-3 font-body text-body-sm text-light-on-surface-variant">Si eliges transferencia, primero confirmaremos que el producto está disponible. Podrás consultar el pedido con tu folio y teléfono; entonces aparecerán los datos para pagar.</p>
+        <p class="rounded-md bg-light-surface-container-low p-3 font-body text-body-sm text-light-on-surface-variant">Después de que administración apruebe el pedido, podrás elegir entrega a domicilio o una sucursal para retirarlo.</p>
         <fieldset class="flex flex-col gap-2">
           <legend class="mb-1 font-label text-label-sm text-light-on-surface">Forma de pago</legend>
           <label class="flex items-center gap-2 rounded-md border border-light-outline-variant p-3 font-body text-body-sm text-light-on-surface"><input type="radio" name="payment_method" value="transfer" required> Transferencia bancaria</label>
-          <label class="flex items-center gap-2 rounded-md border border-light-outline-variant p-3 font-body text-body-sm text-light-on-surface"><input type="radio" name="payment_method" value="pickup_cash"> Retiro en local y pago en efectivo</label>
+          <label class="flex items-center gap-2 rounded-md border border-light-outline-variant p-3 font-body text-body-sm text-light-on-surface"><input type="radio" name="payment_method" value="pickup_cash"> Efectivo al retirar en sucursal</label>
         </fieldset>
         <p class="font-body text-body-sm text-light-on-surface-variant">El pedido quedará pendiente. Administración revisará la disponibilidad y, si corresponde, el comprobante antes de confirmarlo.</p>
         <button type="submit" class="mt-auto w-full rounded-full bg-lime-accent px-5 py-3 font-label text-label-md uppercase text-on-lime-accent">Enviar pedido</button>
@@ -635,6 +632,35 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
             <span class="font-body text-body-sm text-light-on-surface-variant">JPG, PNG o WebP, máximo 5 MB.</span>
           </label>
           <button type="submit" class="rounded-full bg-lime-accent px-5 py-2.5 font-label text-label-sm uppercase text-on-lime-accent">Enviar comprobante</button>
+        </form>
+      </div>
+      <div id="order-fulfillment-panel" class="hidden mt-4 rounded-lg border border-light-outline-variant bg-light-surface-container-low p-4">
+        <h3 class="font-label text-label-md uppercase text-light-on-surface">¿Cómo quieres recibir tu pedido?</h3>
+        <p id="fulfillment-status" class="mt-2 font-body text-body-sm text-light-on-surface-variant"></p>
+        <form id="order-fulfillment-form" class="mt-4 flex flex-col gap-3">
+          <label class="flex flex-col gap-1.5 font-label text-label-sm text-light-on-surface">Forma de entrega
+            <select id="fulfillment-method" name="fulfillment_method" required class="rounded-md border border-light-outline-variant bg-white px-3 py-2.5 font-body text-body-md">
+              <option value="">Selecciona una opción</option>
+              <option value="pickup">Retirar en una sucursal</option>
+              <option value="delivery">Entrega a domicilio</option>
+            </select>
+          </label>
+          <label id="pickup-branch-field" class="hidden flex-col gap-1.5 font-label text-label-sm text-light-on-surface">Sucursal para retirar
+            <select id="pickup-branch" name="pickup_branch" class="rounded-md border border-light-outline-variant bg-white px-3 py-2.5 font-body text-body-md">
+              <option value="">Selecciona una sucursal</option>
+              <option>Plaza España</option>
+              <option>Plaza Nogales</option>
+              <option>Camino Oriente</option>
+              <option>Carretera Sur</option>
+              <option>La Colonia</option>
+              <option>Metrocentro</option>
+              <option>Multicentro</option>
+            </select>
+          </label>
+          <label id="delivery-address-field" class="hidden flex-col gap-1.5 font-label text-label-sm text-light-on-surface">Dirección de entrega
+            <textarea id="fulfillment-address" name="delivery_address" maxlength="300" minlength="5" rows="2" autocomplete="street-address" class="resize-y rounded-md border border-light-outline-variant bg-white px-3 py-2.5 font-body text-body-md"></textarea>
+          </label>
+          <button type="submit" class="rounded-full bg-lime-accent px-5 py-2.5 font-label text-label-sm uppercase text-on-lime-accent">Guardar forma de entrega</button>
         </form>
       </div>
     </section>
