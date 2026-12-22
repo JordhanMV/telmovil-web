@@ -1,17 +1,28 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 const ownerEmail = 'vasquezjordhan@gmail.com';
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-};
+const allowedOrigins = new Set([
+  'https://jordhanmv.github.io',
+  'http://localhost:3000',
+  'http://127.0.0.1:3000',
+]);
+
+function getCorsHeaders(request: Request) {
+  const origin = request.headers.get('Origin') ?? '';
+  const allowOrigin = allowedOrigins.has(origin) ? origin : 'https://jordhanmv.github.io';
+  return {
+    'Access-Control-Allow-Origin': allowOrigin,
+    'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Vary': 'Origin',
+  };
+}
 type AuthUser = { id: string; email?: string; created_at: string };
 
-function respond(body: unknown, status = 200) {
+function respond(request: Request, body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    headers: { ...getCorsHeaders(request), 'Content-Type': 'application/json' },
   });
 }
 
@@ -27,8 +38,8 @@ function defaultKeyFromJsonEnvironment(name: string) {
 }
 
 Deno.serve(async (request) => {
-  if (request.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
-  if (request.method !== 'POST') return respond({ error: 'Método no permitido.' }, 405);
+  if (request.method === 'OPTIONS') return new Response('ok', { headers: getCorsHeaders(request) });
+  if (request.method !== 'POST') return respond(request, { error: 'Método no permitido.' }, 405);
 
   const supabaseUrl = Deno.env.get('SUPABASE_URL');
   const publishableKey = Deno.env.get('SUPABASE_ANON_KEY')
@@ -37,10 +48,10 @@ Deno.serve(async (request) => {
     ?? defaultKeyFromJsonEnvironment('SUPABASE_SECRET_KEYS');
   const authHeader = request.headers.get('Authorization');
   if (!supabaseUrl || !publishableKey || !serviceRoleKey || !authHeader) {
-    return respond({ error: 'La función no está configurada.' }, 500);
+    return respond(request, { error: 'La función no está configurada.' }, 500);
   }
   const accessToken = authHeader.replace(/^Bearer\s+/i, '');
-  if (!accessToken) return respond({ error: 'Se requiere una sesión válida.' }, 401);
+  if (!accessToken) return respond(request, { error: 'Se requiere una sesión válida.' }, 401);
 
   const callerClient = createClient(supabaseUrl, publishableKey, {
     global: { headers: { Authorization: authHeader } },
@@ -48,7 +59,7 @@ Deno.serve(async (request) => {
   });
   const { data: callerResult, error: callerError } = await callerClient.auth.getUser(accessToken);
   if (callerError || callerResult.user?.email?.toLowerCase() !== ownerEmail) {
-    return respond({ error: 'Solo la cuenta propietaria puede administrar accesos.' }, 403);
+    return respond(request, { error: 'Solo la cuenta propietaria puede administrar accesos.' }, 403);
   }
 
   const serviceClient = createClient(supabaseUrl, serviceRoleKey, {
@@ -75,7 +86,7 @@ Deno.serve(async (request) => {
       if (error) throw error;
 
       const accessById = new Map(accessRows.map((row) => [row.user_id, row]));
-      return respond({ users: users.map((user) => ({
+      return respond(request, { users: users.map((user) => ({
         id: user.id,
         email: user.email,
         created_at: user.created_at,
@@ -84,8 +95,8 @@ Deno.serve(async (request) => {
       })) });
     }
 
-    if (!email || !email.includes('@')) return respond({ error: 'Escribe un correo válido.' }, 400);
-    if (email === ownerEmail) return respond({ error: 'La cuenta propietaria siempre conserva acceso.' }, 400);
+    if (!email || !email.includes('@')) return respond(request, { error: 'Escribe un correo válido.' }, 400);
+    if (email === ownerEmail) return respond(request, { error: 'La cuenta propietaria siempre conserva acceso.' }, 400);
 
     let targetUser: AuthUser | null = null;
     for (let page = 1; ; page += 1) {
@@ -96,7 +107,7 @@ Deno.serve(async (request) => {
     }
 
     if (!targetUser) {
-      return respond({ error: 'No existe una cuenta Auth con ese correo. Crea primero al usuario en Supabase Authentication → Users.' }, 404);
+      return respond(request, { error: 'No existe una cuenta Auth con ese correo. Crea primero al usuario en Supabase Authentication → Users.' }, 404);
     }
 
     if (action === 'grant') {
@@ -106,18 +117,18 @@ Deno.serve(async (request) => {
         granted_by: callerResult.user.id,
       }, { onConflict: 'user_id' });
       if (error) throw error;
-      return respond({ ok: true, email, has_access: true });
+      return respond(request, { ok: true, email, has_access: true });
     }
 
     if (action === 'revoke') {
       const { error } = await serviceClient.from('admin_access').delete().eq('user_id', targetUser.id);
       if (error) throw error;
-      return respond({ ok: true, email, has_access: false });
+      return respond(request, { ok: true, email, has_access: false });
     }
 
-    return respond({ error: 'Acción no reconocida.' }, 400);
+    return respond(request, { error: 'Acción no reconocida.' }, 400);
   } catch (error) {
     console.error('admin-access error:', error);
-    return respond({ error: 'No se pudo actualizar la lista de accesos.' }, 500);
+    return respond(request, { error: 'No se pudo actualizar la lista de accesos.' }, 500);
   }
 });

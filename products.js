@@ -1,11 +1,24 @@
 (function () {
-  const STORAGE_KEY = 'telmovil.catalog.products.v1';
   const fallbackImages = [
     './img/811DcpAxJeL._AC_UF1000,1000_QL80_.jpg',
     './img/9e47640fa478920ec200478368a3.jpg',
     './img/images%20(1).jpg',
     './img/images%20(2).jpg'
   ];
+
+  function safeImageUrl(value) {
+    const raw = String(value || '').trim();
+    if (!raw) return '';
+    if (raw.startsWith('./') || raw.startsWith('../') || raw.startsWith('/')) return raw;
+    if (/^data:image\/(jpeg|png|webp);base64,/i.test(raw)) return raw;
+    try {
+      const parsed = new URL(raw, window.location.origin);
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') return parsed.href;
+    } catch {
+      return '';
+    }
+    return '';
+  }
 
   function fromDatabase(row) {
     return {
@@ -16,7 +29,7 @@
       categoryKey: categoryKey(row.category),
       price: Number(row.price),
       stock: Number(row.stock),
-      image: row.image_url,
+      image: safeImageUrl(row.image_url),
       description: row.description || '',
       ram: row.ram || '',
       storageCapacity: row.storage_capacity || '',
@@ -26,62 +39,52 @@
 
   async function getProducts() {
     if (!window.telmovilSupabase) throw new Error('Supabase no está configurado; no hay un catálogo persistente disponible.');
-    if (window.telmovilSupabase) {
-      const { data, error } = await window.telmovilSupabase
-        .from('products')
-        .select('id, name, category, price, stock, image_url, description, ram, storage_capacity, processor, created_at')
-        .order('created_at', { ascending: false });
-      if (error) throw error;
-      return (data || []).map(fromDatabase);
-    }
-
-    try {
-      const products = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
-      return Array.isArray(products) ? products : [];
-    } catch (error) {
-      console.error('No se pudo leer el catálogo guardado.', error);
-      return [];
-    }
+    const { data, error } = await window.telmovilSupabase
+      .from('products')
+      .select('id, name, category, price, stock, image_url, description, ram, storage_capacity, processor, created_at')
+      .order('created_at', { ascending: false });
+    if (error) throw error;
+    return (data || []).map(fromDatabase);
   }
 
   async function saveProduct(product) {
     if (!window.telmovilSupabase) throw new Error('Supabase no está configurado. No se guardó el producto.');
-    if (window.telmovilSupabase) {
-      const bucket = window.telmovilSupabase.storage.from('product-images');
-      const imageResponse = await fetch(product.image);
-      if (!imageResponse.ok) throw new Error('No se pudo leer la imagen del producto.');
-      const imageBlob = await imageResponse.blob();
-      const imagePath = `${product.id}.jpg`;
-      const { error: uploadError } = await bucket.upload(imagePath, imageBlob, {
-        contentType: 'image/jpeg',
-        upsert: false
-      });
-      if (uploadError) throw uploadError;
+    const bucket = window.telmovilSupabase.storage.from('product-images');
+    const imageResponse = await fetch(product.image);
+    if (!imageResponse.ok) throw new Error('No se pudo leer la imagen del producto.');
+    const imageBlob = await imageResponse.blob();
+    const imageKey = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    const imagePath = `${imageKey}.jpg`;
+    const { error: uploadError } = await bucket.upload(imagePath, imageBlob, {
+      contentType: 'image/jpeg',
+      upsert: false
+    });
+    if (uploadError) throw uploadError;
 
-      const { data: imageData } = bucket.getPublicUrl(imagePath);
-      const { data, error } = await window.telmovilSupabase
-        .from('products')
-        .insert({
-          name: product.name,
-          category: product.category,
-          price: product.price,
-          stock: product.stock,
-          image_url: imageData.publicUrl,
-          description: product.description || '',
-          ram: product.ram || '',
-          storage_capacity: product.storageCapacity || '',
-          processor: product.processor || ''
-        })
-        .select('id, name, category, price, stock, image_url, description, ram, storage_capacity, processor, created_at')
-        .single();
-      if (error) throw error;
-      return fromDatabase(data);
+    const { data: imageData } = bucket.getPublicUrl(imagePath);
+    const { data, error } = await window.telmovilSupabase
+      .from('products')
+      .insert({
+        name: product.name,
+        category: product.category,
+        price: product.price,
+        stock: product.stock,
+        image_url: imageData.publicUrl,
+        description: product.description || '',
+        ram: product.ram || '',
+        storage_capacity: product.storageCapacity || '',
+        processor: product.processor || ''
+      })
+      .select('id, name, category, price, stock, image_url, description, ram, storage_capacity, processor, created_at')
+      .single();
+    if (error) {
+      // Limpia la imagen subida si el registro en base de datos falla.
+      await bucket.remove([imagePath]).catch(() => {});
+      throw error;
     }
-
-    const localProducts = await getProducts();
-    localProducts.push(product);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(localProducts));
-    return product;
+    return fromDatabase(data);
   }
 
   async function updateStock(productId, stock) {
@@ -193,5 +196,5 @@
     });
   }
 
-  window.TelmovilCatalog = { getProducts, saveProduct, updateStock, deleteProduct, categoryKey, fallbackImage, escapeHtml, prepareImage };
+  window.TelmovilCatalog = { getProducts, saveProduct, updateStock, deleteProduct, categoryKey, fallbackImage, escapeHtml, safeImageUrl, prepareImage };
 })();

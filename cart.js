@@ -79,7 +79,7 @@
       visibleItems.forEach((item) => {
         const product = productById(item.id);
         const safeName = window.TelmovilCatalog.escapeHtml(product.name);
-        const safeImage = window.TelmovilCatalog.escapeHtml(product.image || '');
+        const safeImage = window.TelmovilCatalog.escapeHtml(window.TelmovilCatalog.safeImageUrl(product.image || ''));
         const safeId = window.TelmovilCatalog.escapeHtml(String(item.id));
         const row = document.createElement('article');
         row.className = 'flex gap-3 border-b border-light-outline-variant pb-4';
@@ -229,37 +229,29 @@
     if (submitButton) submitButton.disabled = true;
     cartMessageEl.textContent = 'Enviando la solicitud…';
     try {
-      const { data: authState, error: authError } = await supabase.auth.getSession();
-      if (authError) throw authError;
-      const orderId = crypto.randomUUID();
-      const orderItems = cart.map((item) => {
-        const product = productById(item.id);
-        return {
-          product_id: String(product.id),
-          name: product.name,
-          quantity: item.quantity,
-          unit_price: Number(product.price),
-          line_total: Number(product.price) * item.quantity
-        };
+      const customerPhone = String(data.get('customer_phone') || '').trim();
+      if (customerPhone.replace(/\D/g, '').length < 5) {
+        cartMessageEl.textContent = 'Escribe un número de teléfono válido con al menos 5 dígitos.';
+        return;
+      }
+      const orderItems = cart.map((item) => ({
+        product_id: String(item.id),
+        quantity: item.quantity
+      }));
+      const { data: createdRows, error } = await supabase.rpc('create_store_order', {
+        p_customer_name: String(data.get('customer_name') || '').trim(),
+        p_customer_id: String(data.get('customer_id') || '').trim(),
+        p_customer_phone: customerPhone,
+        p_payment_method: payment,
+        p_items: orderItems
       });
-      const order = {
-        id: orderId,
-        customer_name: String(data.get('customer_name') || '').trim(),
-        customer_id: String(data.get('customer_id') || '').trim(),
-        customer_user_id: authState.session?.user?.id || null,
-        customer_phone: String(data.get('customer_phone') || '').trim(),
-        delivery_address: '',
-        payment_method: payment,
-        items: orderItems,
-        total: cartTotal(),
-        voucher_path: null
-      };
-      const { error } = await supabase.from('store_orders').insert(order);
       if (error) throw error;
+      const created = Array.isArray(createdRows) ? createdRows[0] : createdRows;
+      if (!created?.order_id) throw new Error('No se recibió el folio del pedido.');
+      const orderId = created.order_id;
 
       cart = [];
       renderCart();
-      const customerPhone = String(data.get('customer_phone') || '').trim();
       checkoutForm.reset();
       checkoutForm.classList.add('hidden');
       checkoutForm.style.display = 'none';

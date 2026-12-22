@@ -12,6 +12,7 @@
   const confirmPasswordInput = document.getElementById('admin-confirm-password');
   const resetMessage = document.getElementById('admin-reset-message');
   const logoutButton = document.getElementById('admin-logout');
+  const switchAccountButton = document.getElementById('admin-switch-account');
   const hashParams = new URLSearchParams(window.location.hash.slice(1));
   const queryParams = new URLSearchParams(window.location.search);
   const recoveryLink = hashParams.get('type') === 'recovery'
@@ -62,20 +63,25 @@
     if (!isOwner) {
       const { data: hasAccess, error } = await supabase.rpc('has_store_admin_access');
       if (error || !hasAccess) {
-        showLogin('Esta cuenta no tiene acceso de administraci\u00f3n. Solicita autorizaci\u00f3n al propietario.');
-        window.setTimeout(() => supabase.auth.signOut(), 0);
+        showLogin('Esta cuenta no tiene acceso de administraci\u00f3n. Puedes volver a la tienda o cerrar sesi\u00f3n para entrar con otra cuenta.');
+        if (switchAccountButton) {
+          switchAccountButton.hidden = false;
+          switchAccountButton.classList.remove('hidden');
+        }
         return;
       }
     }
 
+    if (switchAccountButton) {
+      switchAccountButton.hidden = true;
+      switchAccountButton.classList.add('hidden');
+    }
     document.body.classList.add('admin-authenticated');
     if (panel) panel.hidden = true;
     if (message) message.textContent = '';
     window.telmovilAdminContext = { email, userId: session.user.id, isOwner };
     window.dispatchEvent(new CustomEvent('telmovil:admin-ready', { detail: window.telmovilAdminContext }));
   }
-
-  if (emailInput) emailInput.value = ownerEmail;
 
   if (!supabase) {
     showLogin('No se pudo conectar con Supabase. Revisa la configuraci\u00f3n del proyecto.');
@@ -188,6 +194,20 @@
         if (resetMessage) resetMessage.textContent = loginErrorMessage(error);
       }
       if (submitButton) submitButton.disabled = false;
+    });
+  }
+
+  if (switchAccountButton) {
+    switchAccountButton.addEventListener('click', async () => {
+      switchAccountButton.disabled = true;
+      const { error } = await supabase.auth.signOut();
+      if (error) showLogin('No se pudo cerrar la sesi\u00f3n. Int\u00e9ntalo de nuevo.');
+      else {
+        switchAccountButton.hidden = true;
+        switchAccountButton.classList.add('hidden');
+        showLogin('Sesi\u00f3n cerrada. Inicia sesi\u00f3n con una cuenta autorizada.');
+      }
+      switchAccountButton.disabled = false;
     });
   }
 

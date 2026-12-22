@@ -30,7 +30,7 @@
     Object.assign(order, patch);
   }
 
-  async function renderOrder(order) {
+  async function renderOrder(order, signedUrlsByPath) {
     const card = document.createElement('article');
     card.className = 'rounded-lg border border-light-outline-variant bg-light-surface-container-low p-4 md:p-5';
     const header = document.createElement('div');
@@ -113,27 +113,25 @@
       proofTitle.className = 'mt-4 font-label text-label-sm uppercase text-light-on-surface';
       proofTitle.textContent = 'Comprobante de transferencia';
       card.append(proofTitle);
-      {
-        const { data, error } = await supabase.storage.from('payment-vouchers').createSignedUrl(order.voucher_path, 3600);
-        if (data?.signedUrl && !error) {
-          const proofLink = document.createElement('a');
-          proofLink.href = data.signedUrl;
-          proofLink.target = '_blank';
-          proofLink.rel = 'noopener noreferrer';
-          proofLink.className = 'mt-2 inline-block';
-          proofLink.setAttribute('aria-label', 'Abrir comprobante en tamaño completo');
-          const proofImage = document.createElement('img');
-          proofImage.src = data.signedUrl;
-          proofImage.alt = `Comprobante del pedido ${String(order.id).slice(0, 8)}`;
-          proofImage.className = 'max-h-72 max-w-full rounded-md border border-light-outline-variant object-contain';
-          proofLink.append(proofImage);
-          card.append(proofLink);
-        } else {
-          const unavailable = document.createElement('p');
-          unavailable.className = 'mt-2 font-body text-body-sm text-light-error';
-          unavailable.textContent = error?.message || 'No se pudo abrir el comprobante.';
-          card.append(unavailable);
-        }
+      const signedEntry = signedUrlsByPath?.get(order.voucher_path);
+      if (signedEntry?.signedUrl && !signedEntry.error) {
+        const proofLink = document.createElement('a');
+        proofLink.href = signedEntry.signedUrl;
+        proofLink.target = '_blank';
+        proofLink.rel = 'noopener noreferrer';
+        proofLink.className = 'mt-2 inline-block';
+        proofLink.setAttribute('aria-label', 'Abrir comprobante en tamaño completo');
+        const proofImage = document.createElement('img');
+        proofImage.src = signedEntry.signedUrl;
+        proofImage.alt = `Comprobante del pedido ${String(order.id).slice(0, 8)}`;
+        proofImage.className = 'max-h-72 max-w-full rounded-md border border-light-outline-variant object-contain';
+        proofLink.append(proofImage);
+        card.append(proofLink);
+      } else {
+        const unavailable = document.createElement('p');
+        unavailable.className = 'mt-2 font-body text-body-sm text-light-error';
+        unavailable.textContent = signedEntry?.error || 'No se pudo abrir el comprobante.';
+        card.append(unavailable);
       }
     }
 
@@ -208,7 +206,8 @@
           approve.disabled = true;
           try {
             await saveOrderUpdate(order, { status: 'approved' });
-            setFeedback(`Pedido ${String(order.id).slice(0, 8).toUpperCase()} actualizado.`);
+            setFeedback(`Pedido ${String(order.id).slice(0, 8).toUpperCase()} aprobado y existencias actualizadas.`);
+            window.dispatchEvent(new CustomEvent('telmovil:inventory-changed'));
             await loadOrders();
           } catch (error) {
             setFeedback(error.message || 'No se pudo actualizar el pedido.', true);
@@ -246,10 +245,31 @@
       if (error) throw error;
       list.replaceChildren();
       if (!data?.length) {
+        const pendingEl = document.getElementById('kpi-pending-orders');
+        if (pendingEl) pendingEl.textContent = '0';
         setFeedback('Todavía no hay pedidos.');
         return;
       }
-      for (const order of data) list.append(await renderOrder(order));
+      const pendingCount = data.filter((order) => ['pending_stock', 'awaiting_payment', 'payment_review'].includes(order.status)).length;
+      const pendingEl = document.getElementById('kpi-pending-orders');
+      if (pendingEl) pendingEl.textContent = String(pendingCount);
+
+      const voucherPaths = data
+        .filter((order) => order.payment_method === 'transfer' && order.voucher_path)
+        .map((order) => order.voucher_path);
+      const signedUrlsByPath = new Map();
+      if (voucherPaths.length) {
+        const { data: signedBatch, error: signedError } = await supabase.storage
+          .from('payment-vouchers')
+          .createSignedUrls(voucherPaths, 3600);
+        if (!signedError && Array.isArray(signedBatch)) {
+          for (const item of signedBatch) {
+            if (item?.path) signedUrlsByPath.set(item.path, item);
+          }
+        }
+      }
+
+      for (const order of data) list.append(await renderOrder(order, signedUrlsByPath));
       setFeedback(`${data.length} pedido(s).`);
     } catch (error) {
       console.error('No se pudieron cargar los pedidos.', error);
