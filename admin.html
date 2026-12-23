@@ -226,7 +226,7 @@
                     <span class="material-symbols-outlined text-headline-md text-light-primary" aria-hidden="true">add_photo_alternate</span>
                     <div>
                       <p class="font-body text-title-sm text-light-on-surface" data-design-text-token="title-sm">Imagen del producto</p>
-                      <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">JPG, PNG o WebP de hasta 5 MB (se convierte a JPG)</p>
+                      <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">JPG, PNG o WebP de hasta 5 MB. PNG y WebP conservan la transparencia.</p>
                     </div>
                   </div>
                   <label class="cursor-pointer rounded-full bg-light-surface-container-lowest border border-light-outline-variant px-4 py-1.5 font-label text-label-md text-light-on-surface hover:bg-light-surface-container">
@@ -256,44 +256,44 @@
                   <span class="font-label text-label-md uppercase tracking-widest text-lime-accent" data-design-text-token="label-md">GESTI&Oacute;N DE PROMOCIONES</span>
                   <h2 class="font-headline text-headline-sm uppercase text-on-dark-panel" data-design-text-token="headline-sm">CAMPA&Ntilde;AS ACTIVAS</h2>
                 </div>
-                <span class="material-symbols-outlined text-headline-md text-lime-accent" aria-hidden="true">sell</span>
+                <button type="button" id="new-promo-btn" class="rounded-full bg-lime-accent text-on-lime-accent px-4 py-2 font-label text-label-sm uppercase tracking-wider hover:bg-lime-accent/90">Nueva promoci&oacute;n</button>
               </div>
 
-              <div class="flex flex-col gap-3">
-                <div class="rounded-lg border border-dark-outline-variant/50 p-4 flex items-center justify-between gap-3">
-                  <div>
-                    <p class="font-mono text-mono-sm text-lime-accent" data-design-text-token="mono-sm">AUDIO20 · -20%</p>
-                    <p class="font-body text-title-sm text-on-dark-panel" data-design-text-token="title-sm">Oferta rel&aacute;mpago de audio por fiestas</p>
+              <div id="promo-form-panel" class="hidden rounded-lg border border-dark-outline-variant/50 p-4 mt-3 bg-dark-surface-container">
+                <h3 class="font-label text-label-sm uppercase tracking-widest text-dark-panel-muted mb-3">Nueva campa&ntilde;a</h3>
+                <form id="promo-form" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div class="sm:col-span-2 flex flex-col gap-1">
+                    <label class="font-label text-label-xs text-dark-panel-muted uppercase">C&oacute;digo</label>
+                    <input id="promo-code" type="text" required maxlength="20" placeholder="Ej: AUDIO20" class="rounded-md border border-dark-outline-variant bg-dark-surface-container-low px-3 py-2 font-body text-body-sm text-on-dark-panel">
                   </div>
-                  <button type="button" aria-pressed="true" class="promo-toggle rounded-full bg-lime-accent text-on-lime-accent px-3.5 py-1 font-label text-label-md">
-                    <span data-design-text-token="label-md">Activa</span>
-                  </button>
-                </div>
-
-                <div class="rounded-lg border border-dark-outline-variant/50 p-4 flex items-center justify-between gap-3">
-                  <div>
-                    <p class="font-mono text-mono-sm text-lime-accent" data-design-text-token="mono-sm">VRDROP · -$50</p>
-                    <p class="font-body text-title-sm text-on-dark-panel" data-design-text-token="title-sm">Oferta de lanzamiento Vision VR</p>
+                  <div class="flex flex-col gap-1">
+                    <label class="font-label text-label-xs text-dark-panel-muted uppercase">Tipo</label>
+                    <select id="promo-type" class="rounded-md border border-dark-outline-variant bg-dark-surface-container-low px-3 py-2 font-body text-body-sm text-on-dark-panel">
+                      <option value="percent">Porcentaje (%)</option>
+                      <option value="fixed">Monto fijo ($)</option>
+                    </select>
                   </div>
-                  <button type="button" aria-pressed="true" class="promo-toggle rounded-full bg-lime-accent text-on-lime-accent px-3.5 py-1 font-label text-label-md">
-                    <span data-design-text-token="label-md">Activa</span>
-                  </button>
-                </div>
-
-                <div class="rounded-lg border border-dark-outline-variant/50 p-4 flex items-center justify-between gap-3">
-                  <div>
-                    <p class="font-mono text-mono-sm text-dark-panel-muted" data-design-text-token="mono-sm">BUNDLE15 · -15%</p>
-                    <p class="font-body text-title-sm text-on-dark-panel" data-design-text-token="title-sm">Paquete de reloj y tel&eacute;fono</p>
+                  <div class="flex flex-col gap-1">
+                    <label class="font-label text-label-xs text-dark-panel-muted uppercase">Valor</label>
+                    <input id="promo-value" type="number" required min="0" step="0.01" placeholder="20" class="rounded-md border border-dark-outline-variant bg-dark-surface-container-low px-3 py-2 font-body text-body-sm text-on-dark-panel">
                   </div>
-                  <button type="button" aria-pressed="false" class="promo-toggle rounded-full border border-dark-outline-variant text-dark-panel-muted px-3.5 py-1 font-label text-label-md">
-                    <span data-design-text-token="label-md">En pausa</span>
-                  </button>
-                </div>
+                  <div class="sm:col-span-2 flex flex-col gap-1">
+                    <label class="font-label text-label-xs text-dark-panel-muted uppercase">Descripci&oacute;n</label>
+                    <input id="promo-desc" type="text" maxlength="100" placeholder="Oferta de lanzamiento" class="rounded-md border border-dark-outline-variant bg-dark-surface-container-low px-3 py-2 font-body text-body-sm text-on-dark-panel">
+                  </div>
+                  <div class="sm:col-span-2 flex items-end gap-2">
+                    <button type="button" id="cancel-promo" class="rounded-full border border-dark-outline-variant px-4 py-2 font-label text-label-sm text-dark-panel-muted hover:bg-dark-surface-bright">Cancelar</button>
+                    <button type="submit" id="save-promo-btn" class="rounded-full bg-lime-accent text-on-lime-accent px-4 py-2 font-label text-label-sm uppercase tracking-wider">Guardar</button>
+                  </div>
+                </form>
+                <p id="promo-feedback" class="mt-2 font-body text-body-sm text-dark-panel-muted"></p>
               </div>
 
-              <div class="flex items-center justify-between gap-3 pt-2 border-t border-dark-outline-variant/40">
-                <span class="font-body text-body-sm text-dark-panel-muted" data-design-text-token="body-sm">Vista previa local: las promociones y el estado de fila a&uacute;n no se guardan en Supabase.</span>
+              <div id="promo-list" class="flex flex-col gap-2">
+                <!-- promociones se renderizan aqu&iacute; -->
               </div>
+
+              <p id="promo-empty" class="font-body text-body-sm text-dark-panel-muted text-center py-4">No hay promociones creadas.</p>
             </section>
 
           </div>
@@ -384,11 +384,12 @@
       const kpiProducts = document.getElementById('kpi-products');
       const kpiPromos = document.getElementById('kpi-promos');
       const kpiLowStock = document.getElementById('kpi-low-stock');
+      let availablePromotions = [];
 
       function updateKPIs() {
         const rows = document.querySelectorAll('.inv-row');
         if (kpiProducts) kpiProducts.textContent = String(rows.length);
-        const activePromos = document.querySelectorAll('.promo-toggle[aria-pressed="true"]').length;
+        const activePromos = document.querySelectorAll('.inv-row[data-promo="true"]').length;
         if (kpiPromos) kpiPromos.textContent = String(activePromos);
         let lowStockCount = 0;
         rows.forEach((row) => {
@@ -399,21 +400,22 @@
       }
 
       function bindRowEvents(row) {
-        const promoBtn = row.querySelector('.promo-badge-btn');
-        if (promoBtn) {
-          promoBtn.addEventListener('click', () => {
-            const onPromo = row.getAttribute('data-promo') === 'true';
-            row.setAttribute('data-promo', onPromo ? 'false' : 'true');
-            const label = promoBtn.querySelector('span');
-            if (onPromo) {
-              promoBtn.className = 'promo-badge-btn rounded-full border border-light-outline-variant text-light-on-surface-variant px-3 py-1 font-label text-label-md';
-              if (label) label.textContent = '+ Aplicar promoci\u00f3n';
-            } else {
-              promoBtn.className = 'promo-badge-btn rounded-full bg-lime-accent text-on-lime-accent px-3 py-1 font-label text-label-md';
-              if (label) label.textContent = '-15% de descuento';
-            }
-          });
-        }
+        const promoSelect = row.querySelector('.product-promotion-select');
+        if (promoSelect) promoSelect.addEventListener('change', async () => {
+          const feedback = document.getElementById('inventory-feedback');
+          promoSelect.disabled = true;
+          try {
+            await window.TelmovilCatalog.updatePromotion(row.dataset.productId, promoSelect.value);
+            row.dataset.promotionId = promoSelect.value;
+            row.dataset.promo = promoSelect.value ? 'true' : 'false';
+            updateKPIs();
+            if (feedback) feedback.textContent = promoSelect.value ? 'Promoción asignada al dispositivo.' : 'Promoción retirada del dispositivo.';
+            window.dispatchEvent(new Event('telmovil:inventory-changed'));
+          } catch (error) {
+            if (feedback) feedback.textContent = error.message || 'No se pudo asignar la promoción.';
+            promoSelect.value = row.dataset.promotionId || '';
+          } finally { promoSelect.disabled = false; }
+        });
 
         const statusBtn = row.querySelector('.status-pill');
         if (statusBtn) {
@@ -493,8 +495,9 @@
         tr.className = 'inv-row';
         tr.dataset.productId = product.id;
         tr.dataset.imageUrl = product.image || '';
+        tr.dataset.promotionId = product.promotionId || '';
         tr.setAttribute('data-status', 'Published');
-        tr.setAttribute('data-promo', 'false');
+        tr.setAttribute('data-promo', product.promotion ? 'true' : 'false');
         tr.innerHTML = `
           <td class="py-3.5 pr-4"><div class="flex items-center gap-3">
             <img src="${safeImage}" alt="${safeName}" class="w-11 h-11 rounded-md object-cover bg-light-surface-container-low shrink-0" />
@@ -504,7 +507,7 @@
           <td class="py-3.5 px-4 font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">${safeCategory}</td>
           <td class="py-3.5 px-4 font-headline text-title-sm tabular-nums text-light-on-surface" data-design-text-token="title-sm">$${safePrice}</td>
           <td class="py-3.5 px-4"><div class="flex items-center gap-2"><input type="number" min="0" step="1" value="${Number(product.stock) || 0}" aria-label="Cantidad de ${safeName}" class="stock-input w-20 rounded-md border border-light-outline-variant bg-light-surface-container-low px-2 py-1.5 font-body text-body-sm tabular-nums text-light-on-surface"><button type="button" class="save-stock-btn rounded-full bg-light-surface-container px-3 py-1.5 font-label text-label-sm text-light-on-surface hover:bg-lime-accent">Actualizar</button></div></td>
-          <td class="py-3.5 px-4"><button type="button" class="promo-badge-btn rounded-full border border-light-outline-variant text-light-on-surface-variant px-3 py-1 font-label text-label-md"><span data-design-text-token="label-md">+ Aplicar promoción</span></button></td>
+          <td class="py-3.5 px-4"><select aria-label="Promoción para ${safeName}" class="product-promotion-select max-w-44 rounded-md border border-light-outline-variant bg-light-surface-container-low px-2 py-1.5 font-body text-body-sm"><option value="">Sin promoción</option>${availablePromotions.map((promo) => `<option value="${window.TelmovilCatalog.escapeHtml(promo.id)}" ${promo.id === product.promotionId ? 'selected' : ''} ${promo.is_active ? '' : 'disabled'}>${window.TelmovilCatalog.escapeHtml(promo.code)} · ${promo.type === 'percent' ? `${Number(promo.value)}%` : `$${Number(promo.value).toFixed(2)}`}${promo.is_active ? '' : ' (En pausa)'}</option>`).join('')}</select></td>
           <td class="py-3.5 px-4"><button type="button" class="status-pill rounded-full bg-light-surface-container-high text-light-primary px-3 py-1 font-label text-label-md"><span data-design-text-token="label-md">Publicado</span></button></td>
           <td class="py-3.5 pl-4 text-right"><button type="button" aria-label="Eliminar ${safeName}" class="delete-row-btn inline-flex items-center justify-center w-8 h-8 rounded-full text-light-on-surface-variant hover:bg-light-error-container hover:text-light-on-error-container"><span class="material-symbols-outlined text-title-sm" aria-hidden="true">delete</span></button></td>`;
         tbody.prepend(tr);
@@ -514,6 +517,10 @@
       const savedProducts = [];
       async function loadInventory() {
         try {
+          const { data: promoRows, error: promoError } = await window.telmovilSupabase
+            .from('promotions').select('id,code,type,value,is_active').order('created_at', { ascending: false });
+          if (promoError) throw promoError;
+          availablePromotions = promoRows || [];
           const loadedProducts = await window.TelmovilCatalog.getProducts();
           savedProducts.length = 0;
           savedProducts.push(...loadedProducts);
@@ -614,5 +621,6 @@
   <script src="./admin-auth.js"></script>
   <script src="./admin-access.js"></script>
   <script src="./orders-admin.js"></script>
+  <script src="./admin-promotions.js"></script>
   <script src="./app.js"></script>
 </body></html>

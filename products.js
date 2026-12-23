@@ -21,13 +21,23 @@
   }
 
   function fromDatabase(row) {
+    const promotion = Array.isArray(row.promotion) ? row.promotion[0] : row.promotion;
+    let effectivePrice = Number(row.price);
+    if (promotion?.is_active) {
+      effectivePrice = promotion.type === 'percent'
+        ? effectivePrice * (1 - Number(promotion.value) / 100)
+        : Math.max(0.01, effectivePrice - Number(promotion.value));
+    }
     return {
       id: row.id,
       code: `TM-${String(row.id || '').slice(0, 6).toUpperCase()}`,
       name: row.name,
       category: row.category,
       categoryKey: categoryKey(row.category),
-      price: Number(row.price),
+      price: effectivePrice,
+      basePrice: Number(row.price),
+      promotionId: row.promotion_id || null,
+      promotion: promotion?.is_active ? promotion : null,
       stock: Number(row.stock),
       image: safeImageUrl(row.image_url),
       description: row.description || '',
@@ -41,7 +51,7 @@
     if (!window.telmovilSupabase) throw new Error('Supabase no está configurado; no hay un catálogo persistente disponible.');
     const { data, error } = await window.telmovilSupabase
       .from('products')
-      .select('id, name, category, price, stock, image_url, description, ram, storage_capacity, processor, created_at')
+      .select('id, name, category, price, stock, image_url, description, ram, storage_capacity, processor, promotion_id, promotion:promotions(id,code,type,value,is_active), created_at')
       .order('created_at', { ascending: false });
     if (error) throw error;
     return (data || []).map(fromDatabase);
@@ -53,12 +63,14 @@
     const imageResponse = await fetch(product.image);
     if (!imageResponse.ok) throw new Error('No se pudo leer la imagen del producto.');
     const imageBlob = await imageResponse.blob();
+    const imageType = ['image/png', 'image/webp'].includes(imageBlob.type) ? imageBlob.type : 'image/jpeg';
+    const imageExtension = imageType === 'image/png' ? 'png' : imageType === 'image/webp' ? 'webp' : 'jpg';
     const imageKey = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
       ? crypto.randomUUID()
       : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-    const imagePath = `${imageKey}.jpg`;
+    const imagePath = `${imageKey}.${imageExtension}`;
     const { error: uploadError } = await bucket.upload(imagePath, imageBlob, {
-      contentType: 'image/jpeg',
+      contentType: imageType,
       upsert: false
     });
     if (uploadError) throw uploadError;
@@ -77,7 +89,7 @@
         storage_capacity: product.storageCapacity || '',
         processor: product.processor || ''
       })
-      .select('id, name, category, price, stock, image_url, description, ram, storage_capacity, processor, created_at')
+      .select('id, name, category, price, stock, image_url, description, ram, storage_capacity, processor, promotion_id, promotion:promotions(id,code,type,value,is_active), created_at')
       .single();
     if (error) {
       // Limpia la imagen subida si el registro en base de datos falla.
@@ -97,6 +109,13 @@
       .single();
     if (error) throw error;
     return data;
+  }
+
+  async function updatePromotion(productId, promotionId) {
+    if (!window.telmovilSupabase) throw new Error('Supabase no está configurado.');
+    const { error } = await window.telmovilSupabase.from('products')
+      .update({ promotion_id: promotionId || null }).eq('id', productId);
+    if (error) throw error;
   }
 
   async function deleteProduct(productId, imageUrl) {
@@ -178,15 +197,23 @@
           canvas.height = Math.max(1, Math.round(image.height * scale));
           const context = canvas.getContext('2d');
           if (!context) return reject(new Error('No se pudo procesar la imagen.'));
-          context.fillStyle = '#ffffff';
-          context.fillRect(0, 0, canvas.width, canvas.height);
+          const keepsTransparency = file.type === 'image/png' || file.type === 'image/webp';
+          if (!keepsTransparency) {
+            context.fillStyle = '#ffffff';
+            context.fillRect(0, 0, canvas.width, canvas.height);
+          }
           context.drawImage(image, 0, 0, canvas.width, canvas.height);
 
           let quality = 0.78;
-          let dataUrl = canvas.toDataURL('image/jpeg', quality);
-          while (dataUrl.length > 650000 && quality > 0.4) {
+          let outputType = keepsTransparency ? 'image/webp' : 'image/jpeg';
+          let dataUrl = canvas.toDataURL(outputType, quality);
+          if (keepsTransparency && !dataUrl.startsWith('data:image/webp,')) {
+            outputType = 'image/png';
+            dataUrl = canvas.toDataURL(outputType);
+          }
+          while (outputType !== 'image/png' && dataUrl.length > 650000 && quality > 0.4) {
             quality -= 0.1;
-            dataUrl = canvas.toDataURL('image/jpeg', quality);
+            dataUrl = canvas.toDataURL(outputType, quality);
           }
           resolve(dataUrl);
         };
@@ -196,5 +223,5 @@
     });
   }
 
-  window.TelmovilCatalog = { getProducts, saveProduct, updateStock, deleteProduct, categoryKey, fallbackImage, escapeHtml, safeImageUrl, prepareImage };
+  window.TelmovilCatalog = { getProducts, saveProduct, updateStock, updatePromotion, deleteProduct, categoryKey, fallbackImage, escapeHtml, safeImageUrl, prepareImage };
 })();

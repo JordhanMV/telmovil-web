@@ -6,6 +6,11 @@
   const cartItemsEl = document.getElementById('cart-items');
   const cartCountEl = document.getElementById('cart-count');
   const cartTotalEl = document.getElementById('cart-total');
+  const promoInput = document.getElementById('cart-promo-code');
+  const applyPromoButton = document.getElementById('apply-promo-code');
+  const promoFeedback = document.getElementById('cart-promo-feedback');
+  const discountRow = document.getElementById('cart-discount-row');
+  const discountEl = document.getElementById('cart-discount');
   const cartMessageEl = document.getElementById('cart-message');
   const checkoutForm = document.getElementById('checkout-form');
   const startCheckoutButton = document.getElementById('start-checkout');
@@ -40,6 +45,7 @@
   let customerAuthMode = 'login';
   let products = Array.isArray(window.TelmovilProducts) ? window.TelmovilProducts : [];
   let cart = [];
+  let appliedPromotion = null;
   let closeTimer;
 
   try {
@@ -62,6 +68,12 @@
 
   function cartTotal() {
     return cart.reduce((sum, item) => sum + (Number(productById(item.id)?.price) || 0) * item.quantity, 0);
+  }
+
+  function discountAmount(subtotal, promotion) {
+    if (!promotion || subtotal <= 0) return 0;
+    const amount = promotion.type === 'percent' ? subtotal * Number(promotion.value) / 100 : Number(promotion.value);
+    return Math.min(subtotal, Math.max(0, amount));
   }
 
   function renderCart() {
@@ -98,10 +110,41 @@
         cartItemsEl.append(row);
       });
     }
-    if (cartTotalEl) cartTotalEl.textContent = `$${cartTotal().toFixed(2)}`;
+    const subtotal = cartTotal();
+    const discount = discountAmount(subtotal, appliedPromotion);
+    if (cartTotalEl) cartTotalEl.textContent = `$${(subtotal - discount).toFixed(2)}`;
+    if (discountRow) discountRow.classList.toggle('hidden', !appliedPromotion);
+    if (discountRow) discountRow.classList.toggle('flex', Boolean(appliedPromotion));
+    if (discountEl) discountEl.textContent = `−$${discount.toFixed(2)}`;
     if (startCheckoutButton) startCheckoutButton.disabled = cart.length === 0;
     saveCart();
   }
+
+  applyPromoButton?.addEventListener('click', async () => {
+    const code = String(promoInput?.value || '').trim().toUpperCase();
+    const supabase = window.telmovilSupabase;
+    if (!code) {
+      appliedPromotion = null;
+      if (promoFeedback) { promoFeedback.textContent = 'Escribe un código promocional.'; promoFeedback.className = 'mb-3 font-body text-body-sm text-light-error'; }
+      renderCart();
+      return;
+    }
+    if (!supabase) return;
+    applyPromoButton.disabled = true;
+    try {
+      const { data, error } = await supabase.from('promotions').select('code,type,value,description').eq('code', code).eq('is_active', true).maybeSingle();
+      if (error) throw error;
+      if (!data) throw new Error('El código no existe o ya no está activo.');
+      appliedPromotion = data;
+      promoInput.value = data.code;
+      if (promoFeedback) { promoFeedback.textContent = data.description || 'Código aplicado correctamente.'; promoFeedback.className = 'mb-3 font-body text-body-sm text-light-primary'; }
+      renderCart();
+    } catch (error) {
+      appliedPromotion = null;
+      if (promoFeedback) { promoFeedback.textContent = error.message || 'No se pudo validar el código.'; promoFeedback.className = 'mb-3 font-body text-body-sm text-light-error'; }
+      renderCart();
+    } finally { applyPromoButton.disabled = false; }
+  });
 
   function openCart() {
     if (!cartModal || !cartDialog) return;
@@ -243,7 +286,8 @@
         p_customer_id: String(data.get('customer_id') || '').trim(),
         p_customer_phone: customerPhone,
         p_payment_method: payment,
-        p_items: orderItems
+        p_items: orderItems,
+        p_promo_code: appliedPromotion?.code || null
       });
       if (error) throw error;
       const created = Array.isArray(createdRows) ? createdRows[0] : createdRows;
@@ -251,6 +295,9 @@
       const orderId = created.order_id;
 
       cart = [];
+      appliedPromotion = null;
+      if (promoInput) promoInput.value = '';
+      if (promoFeedback) promoFeedback.textContent = '';
       renderCart();
       checkoutForm.reset();
       checkoutForm.classList.add('hidden');
