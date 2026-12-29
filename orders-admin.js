@@ -233,6 +233,76 @@
       actions.append(reject);
       card.append(reviews, actions);
     }
+    const tools = document.createElement('div');
+    tools.className = 'mt-4 flex flex-wrap justify-end gap-3 border-t border-light-outline-variant pt-4';
+    const print = document.createElement('button');
+    print.type = 'button';
+    print.className = 'rounded-full bg-lime-accent px-5 py-2 font-label text-label-md text-on-lime-accent';
+    print.textContent = 'Imprimir pedido';
+    print.addEventListener('click', async () => {
+      const sheet = document.createElement('article');
+      sheet.id = 'order-print';
+      const brand = document.createElement('h2');
+      brand.textContent = 'TELMOVIL · Resumen del pedido';
+      sheet.append(brand, header.cloneNode(true), details.cloneNode(true),
+        itemTitle.cloneNode(true), itemList.cloneNode(true));
+      print.disabled = true;
+      try {
+        if (order.payment_method === 'transfer' && order.voucher_path) {
+          print.textContent = 'Cargando comprobante…';
+          const image = document.createElement('img');
+          image.alt = 'Comprobante de transferencia';
+          const entry = signedUrlsByPath?.get(order.voucher_path);
+          try {
+            if (!entry?.signedUrl || entry.error) throw new Error('Enlace no disponible');
+            image.src = entry.signedUrl;
+            await image.decode();
+          } catch {
+            // El enlace temporal puede haber caducado mientras el panel estaba abierto.
+            const { data, error } = await supabase.storage.from('payment-vouchers')
+              .createSignedUrl(order.voucher_path, 300);
+            if (error || !data?.signedUrl) throw new Error('Comprobante no disponible');
+            image.src = data.signedUrl;
+            await image.decode();
+          }
+          const proof = document.createElement('figure');
+          const caption = document.createElement('figcaption');
+          caption.textContent = image.alt;
+          proof.append(caption, image);
+          sheet.append(proof);
+        }
+        document.body.append(sheet);
+        window.print();
+      } catch {
+        setFeedback('No se pudo preparar la impresión. Actualiza los pedidos y vuelve a intentarlo.', true);
+      } finally {
+        sheet.remove();
+        print.disabled = false;
+        print.textContent = 'Imprimir pedido';
+      }
+    });
+
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'rounded-full border border-light-error px-5 py-2 font-label text-label-md text-light-error hover:bg-light-error-container';
+    remove.textContent = 'Eliminar pedido';
+    remove.addEventListener('click', async () => {
+      if (!window.confirm(`¿Eliminar definitivamente el ${title.textContent} de ${order.customer_name}? También desaparecerá del historial del cliente. No se reponen existencias ni se hacen reembolsos.`)) return;
+      remove.disabled = true;
+      try {
+        const { data, error } = await supabase.from('store_orders').delete()
+          .eq('id', order.id).eq('status', order.status).select('id').maybeSingle();
+        if (error) throw error;
+        if (!data) throw new Error('No se eliminó el pedido. Actualiza la lista y verifica los permisos de administrador.');
+        card.remove();
+        await loadOrders();
+      } catch (error) {
+        setFeedback(error.code === '42501' ? 'Sin permiso para eliminar. Verifica supabase-delete-orders.sql.' : error.message, true);
+        remove.disabled = false;
+      }
+    });
+    tools.append(print, remove);
+    card.append(tools);
     return card;
   }
 

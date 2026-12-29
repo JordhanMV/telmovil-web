@@ -30,7 +30,7 @@
     }
     return {
       id: row.id,
-      code: `TM-${String(row.id || '').slice(0, 6).toUpperCase()}`,
+      code: row.sku || `TM-${String(row.id || '').slice(0, 6).toUpperCase()}`,
       name: row.name,
       category: row.category,
       categoryKey: categoryKey(row.category),
@@ -51,7 +51,7 @@
     if (!window.telmovilSupabase) throw new Error('Supabase no está configurado; no hay un catálogo persistente disponible.');
     const { data, error } = await window.telmovilSupabase
       .from('products')
-      .select('id, name, category, price, stock, image_url, description, ram, storage_capacity, processor, promotion_id, promotion:promotions(id,code,type,value,is_active), created_at')
+      .select('*, promotion:promotions(id,code,type,value,is_active)')
       .order('created_at', { ascending: false });
     if (error) throw error;
     return (data || []).map(fromDatabase);
@@ -60,40 +60,45 @@
   async function saveProduct(product) {
     if (!window.telmovilSupabase) throw new Error('Supabase no está configurado. No se guardó el producto.');
     const bucket = window.telmovilSupabase.storage.from('product-images');
-    const imageResponse = await fetch(product.image);
-    if (!imageResponse.ok) throw new Error('No se pudo leer la imagen del producto.');
-    const imageBlob = await imageResponse.blob();
-    const imageType = ['image/png', 'image/webp'].includes(imageBlob.type) ? imageBlob.type : 'image/jpeg';
-    const imageExtension = imageType === 'image/png' ? 'png' : imageType === 'image/webp' ? 'webp' : 'jpg';
-    const imageKey = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-      ? crypto.randomUUID()
-      : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-    const imagePath = `${imageKey}.${imageExtension}`;
-    const { error: uploadError } = await bucket.upload(imagePath, imageBlob, {
-      contentType: imageType,
-      upsert: false
-    });
-    if (uploadError) throw uploadError;
+    let imagePath, imageUrl = product.image;
+    if (imageUrl !== './assets/sin-foto.svg') {
+      const imageResponse = await fetch(product.image);
+      if (!imageResponse.ok) throw new Error('No se pudo leer la imagen del producto.');
+      const imageBlob = await imageResponse.blob();
+      const imageType = ['image/png', 'image/webp'].includes(imageBlob.type) ? imageBlob.type : 'image/jpeg';
+      const imageExtension = imageType === 'image/png' ? 'png' : imageType === 'image/webp' ? 'webp' : 'jpg';
+      const imageKey = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+      imagePath = `${imageKey}.${imageExtension}`;
+      const { error: uploadError } = await bucket.upload(imagePath, imageBlob, {
+        contentType: imageType,
+        upsert: false
+      });
+      if (uploadError) throw uploadError;
 
-    const { data: imageData } = bucket.getPublicUrl(imagePath);
+      const { data: imageData } = bucket.getPublicUrl(imagePath);
+      imageUrl = imageData.publicUrl;
+    }
     const { data, error } = await window.telmovilSupabase
       .from('products')
       .insert({
+        ...(product.sku ? { sku: product.sku } : {}),
         name: product.name,
         category: product.category,
         price: product.price,
         stock: product.stock,
-        image_url: imageData.publicUrl,
+        image_url: imageUrl,
         description: product.description || '',
         ram: product.ram || '',
         storage_capacity: product.storageCapacity || '',
         processor: product.processor || ''
       })
-      .select('id, name, category, price, stock, image_url, description, ram, storage_capacity, processor, promotion_id, promotion:promotions(id,code,type,value,is_active), created_at')
+      .select('*, promotion:promotions(id,code,type,value,is_active)')
       .single();
     if (error) {
       // Limpia la imagen subida si el registro en base de datos falla.
-      await bucket.remove([imagePath]).catch(() => {});
+      if (imagePath) await bucket.remove([imagePath]).catch(() => {});
       throw error;
     }
     return fromDatabase(data);
@@ -148,6 +153,8 @@
   }
 
   function categoryKey(category) {
+    const accessory = Object.entries(window.TelmovilAccessories || {}).find(([,name]) => name === category);
+    if (accessory) return accessory[0];
     const value = String(category || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     if (value.includes('audio')) return 'audio';
     if (value.includes('vestible') || value.includes('wearable')) return 'wearables';
@@ -165,7 +172,7 @@
       phones: 1,
       spatial: 3
     }[categoryKey(category)];
-    return fallbackImages[index];
+    return fallbackImages[index] || './assets/sin-foto.svg';
   }
 
   function escapeHtml(value) {

@@ -1,0 +1,88 @@
+﻿#admin-app {
+  --ink:#191724; --lime:#d9f443; --purple:#4827ee;
+  background:radial-gradient(ellipse 400px 350px at 7% 70px,#dfd8fd,transparent 74%),
+    radial-gradient(ellipse 540px 490px at 89% 325px,#d9cffc,transparent 78%),
+    linear-gradient(#f7f4ff,#fcfaff 750px,#f5f2fe);
+  color:var(--ink);
+}
+#admin-app > div[aria-hidden], #overview > div > aside {display:none}
+#admin-app > header,#overview {max-width:1440px;padding-inline:clamp(16px,2vw,32px)}
+#admin-app > header {padding-block:21px 16px;gap:16px;flex-wrap:wrap}
+#admin-app header nav {display:flex;gap:clamp(12px,2vw,30px);margin:auto}
+#admin-app header nav a {font-size:14px;white-space:nowrap;color:#403950}
+#admin-app header nav a[href="#inventory"] {order:-1;color:var(--purple)}
+#admin-app header nav a:hover {text-decoration:underline}
+#admin-app header a[href="#upload-product"] {background:var(--lime);color:#100f17;font-size:14px}
+#admin-logout {font-size:12px}
+#overview > div {display:block}
+.inventory-layout {display:grid;grid-template-columns:minmax(0,2.05fr) minmax(345px,1fr);align-items:start;gap:22px;font-family:'Instrument Sans',sans-serif}
+.inventory-layout > section {min-width:0;border-radius:28px;padding:28px;scroll-margin-top:20px}
+#inventory,.sheet-results {background:white;border:1px solid #e6e1f1}
+#inventory {padding-top:32px;gap:22px}
+#inventory > div:first-child {flex-wrap:wrap}
+.eyebrow {display:block;font-size:12px;line-height:18px;letter-spacing:.07em;color:var(--purple);text-transform:uppercase}
+.inventory-layout h2 {font:600 clamp(19px,1.9vw,25px)/1.25 'Instrument Sans',sans-serif;letter-spacing:-.025em;text-transform:uppercase}
+#inventory .inv-filter {font-size:12px;line-height:16px;padding:6px 13px;white-space:nowrap}
+#inventory .inv-filter.border {background:#f6f3ff;border-color:#d4cde6;color:#403950}
+#inventory .inv-filter:not(.border) {background:#171521;color:white}
+#inventory table {min-width:615px}
+#inventory th,#inventory td {padding-inline:6px;white-space:nowrap}
+#inventory th {font:600 12px 'Instrument Sans',sans-serif;color:#49435c}
+#inventory td {padding-block:15px;font-size:14px}
+#inventory :is(th,td):first-child {padding-left:0;width:37%;white-space:normal;overflow-wrap:anywhere}
+#inventory :is(th,td):last-child {padding-right:0}
+#inventory td p {font-size:14px;line-height:20px}
+#inventory td .font-mono {font-size:11px;line-height:16px}
+#inventory img {border-radius:15px}
+#inventory .stock-input {width:58px;border-radius:20px;padding:3px 5px 3px 11px;background:#f6f3ff;font-size:12px}
+#inventory :is(.save-stock-btn,.status-pill) {background:#ede8f6;color:var(--purple);font-size:12px;padding:4px 10px;line-height:16px}
+#inventory .save-stock-btn:hover,#inventory [data-promo="true"] .status-pill {background:var(--lime);color:var(--ink)}
+.promo-picker {display:grid;gap:5px;width:148px;margin-top:6px}
+.promo-picker select,.apply-promo {width:100%;font-size:12px;line-height:18px;border-radius:16px}
+.promo-picker select {padding:4px 26px 4px 10px;text-overflow:ellipsis}
+.apply-promo {background:var(--lime);color:var(--ink);padding:5px;font-weight:600}
+.apply-promo:disabled {background:#eeeaf8;color:#635b77;cursor:not-allowed}
+#inventory .delete-row-btn span {font-size:16px}
+#xlsx-drop input {position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+#xlsx-drop:focus-within {outline:2px solid currentColor}
+#inventory-feedback:empty,.sheet-results:not(:has(#xlsx-message:not(:empty))) {display:none}
+#excel-sync {background:radial-gradient(circle at top right,#302b51,transparent 48%),#1c1929;color:white;font-size:12px;line-height:1.55;padding-bottom:27px}
+#excel-sync .eyebrow,#excel-sync .material-symbols-outlined {color:var(--lime)}
+#excel-sync .sheet-icon {float:right;font-size:25px}
+#excel-sync h2 {font-size:18px}
+#excel-sync p {margin:18px 0 20px;color:#d6d2ed}
+#xlsx-drop {position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;min-height:150px;border:1px dashed #544579;border-radius:20px;background:#1c1a25;color:#d6d2ed;padding:14px}
+#xlsx-drop:hover,#xlsx-drop.dragging {border-color:var(--lime);background:#29243f}
+#xlsx-drop b {font-size:14px;color:white;overflow-wrap:anywhere;max-width:100%}
+#xlsx-drop .material-symbols-outlined {background:#312b4e;padding:13px;border-radius:50%;font-size:18px}
+.sheet-tools,.sheet-footer {display:flex;gap:10px;align-items:center;justify-content:space-between}
+.sheet-tools {margin:19px 0}
+.sheet-tools > *,.sheet-footer button,#xlsx-confirm {border-radius:30px;font-weight:600}
+.sheet-tools > * {display:flex;flex:1;align-items:center;justify-content:center;gap:6px;border:1px solid #353044;padding:7px}
+.sheet-tools > :hover {border-color:var(--lime)}
+#excel-sync .sheet-tools span {font-size:15px}
+.sheet-footer {border-top:1px solid #302b40;padding-top:10px;color:#d6d2ed;flex-wrap:wrap}
+.sheet-footer button,#xlsx-confirm {background:var(--lime);padding:6px 7px 6px 16px;color:#16141e;text-transform:uppercase}
+#xlsx-review {display:flex;gap:8px;align-items:center}
+#excel-sync #xlsx-review span {background:#181625;color:white;padding:5px;border-radius:50%;font-size:14px}
+.sheet-results {grid-column:1/-1}
+#xlsx-preview tr:first-child {font-weight:bold;background:#f5f3ff;position:sticky;top:0}
+#xlsx-confirm {margin-top:16px;padding:12px 22px;font-size:13px}
+@media(max-width:1100px){
+  .inventory-layout {grid-template-columns:1fr}
+  #admin-app header nav {order:3;width:100%;justify-content:center;flex-wrap:wrap}
+}
+@media(max-width:700px){
+  .inventory-layout > section,#inventory {padding:18px;border-radius:20px}
+  #admin-app > header {gap:10px}
+  #admin-app header nav a {font-size:12px}
+  #admin-app header a[href="#upload-product"] {font-size:12px;padding-left:12px}
+  #admin-logout {order:4;margin:auto}
+  #inventory .inv-filter {padding:5px 8px;font-size:11px}
+  #inventory table {min-width:0}
+  #inventory thead {display:none}
+  #inventory .inv-row:not([hidden]) {display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:14px 0}
+  #inventory .inv-row td {padding:0}
+  #inventory .inv-row td:first-child {width:100%}
+  #inventory .inv-row td:last-child {margin-left:auto}
+}

@@ -8,8 +8,21 @@
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
   <link rel="stylesheet" href="./styles.css">
   <style>
+    #order-print { display: none; }
+    @media print {
+      body:has(> #order-print) > :not(#order-print) { display: none !important; }
+      #order-print { display: block; font: 11pt/1.5 Arial, sans-serif; overflow-wrap: anywhere; }
+      #order-print * { color: black !important; background: transparent !important; }
+      #order-print h2 { font-size: 16pt; margin-bottom: 1em; }
+      #order-print .grid { display: block; }
+      #order-print figure { margin: 6mm 0 0; break-inside: avoid; }
+      #order-print figcaption { font-weight: bold; margin-bottom: 3mm; }
+      #order-print img { display: block; width: auto; max-width: 100%; height: auto; max-height: 155mm; object-fit: contain; }
+      #order-print li { break-inside: avoid; border-bottom: 1px solid #ccc; padding: 5px 0; }
+    }
     body:not(.admin-authenticated) #admin-app { display: none !important; }
   </style>
+  <link rel="stylesheet" href="./assets/inventario.css">
 </head>
 <body class="bg-light-surface text-light-on-surface font-body antialiased selection:bg-lime-accent selection:text-on-lime-accent">
   <main id="admin-login-panel" class="min-h-screen flex items-center justify-center p-6 bg-gradient-to-b from-light-surface-container-low via-light-surface to-light-surface-container-low">
@@ -65,8 +78,8 @@
       </a>
 
       <nav aria-label="Navegaci&oacute;n de administraci&oacute;n" class="hidden md:flex items-center gap-8">
-        <a href="#overview" class="font-body text-title-sm text-light-primary transition-colors duration-state-change" data-design-text-token="title-sm">Panel</a>
-        <a href="#inventory" class="font-body text-title-sm text-light-on-surface-variant hover:text-light-primary transition-colors duration-state-change" data-design-text-token="title-sm">Cat&aacute;logo</a>
+        <a href="#excel-sync" class="font-body text-title-sm text-light-primary transition-colors duration-state-change" data-design-text-token="title-sm">Excel Sync</a>
+        <a href="#inventory" class="font-body text-title-sm text-light-on-surface-variant hover:text-light-primary transition-colors duration-state-change" data-design-text-token="title-sm">Inventario</a>
         <a href="#promotions" class="font-body text-title-sm text-light-on-surface-variant hover:text-light-primary transition-colors duration-state-change" data-design-text-token="title-sm">Promociones</a>
         <a href="./store.html" class="font-body text-title-sm text-light-on-surface-variant hover:text-light-primary transition-colors duration-state-change" data-design-text-token="title-sm">Ver tienda</a>
       </nav>
@@ -109,7 +122,6 @@
         <!-- Main Admin Workspace -->
         <div class="lg:col-span-11 flex flex-col gap-8">
 
-          <!-- Page Title & KPI Strip -->
           <div class="flex flex-col gap-6">
             <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
               <div class="flex flex-col gap-2">
@@ -162,6 +174,70 @@
             </div>
           </div>
 
+          <div class="inventory-layout"><!-- Inventory & Pricing Table -->
+          <section id="inventory" class="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/50 p-6 md:p-7 flex flex-col gap-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <strong class="eyebrow">Catálogo en vivo</strong>
+                <h2 class="font-headline text-headline-sm uppercase text-light-on-surface" data-design-text-token="headline-sm">INVENTARIO DE PRODUCTOS</h2>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" data-status-filter="all" class="inv-filter rounded-full bg-on-lime-accent text-light-surface-container-lowest px-3.5 py-1.5 font-label text-label-md">
+                  <span data-design-text-token="label-md">Todos</span>
+                </button>
+                <button type="button" data-status-filter="Published" class="inv-filter rounded-full bg-light-surface-container-low border border-light-outline-variant text-light-on-surface-variant px-3.5 py-1.5 font-label text-label-md">
+                  <span data-design-text-token="label-md">Publicado</span>
+                </button>
+                <button type="button" data-status-filter="Promo" class="inv-filter rounded-full bg-light-surface-container-low border border-light-outline-variant text-light-on-surface-variant px-3.5 py-1.5 font-label text-label-md">
+                  <span data-design-text-token="label-md">En promoci&oacute;n</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-light-outline-variant/60 text-light-on-surface-variant">
+                    <th class="py-3 pr-4 font-label text-label-md uppercase" data-design-text-token="label-md">Producto</th>
+                    <th class="py-3 px-4 font-label text-label-md uppercase" data-design-text-token="label-md">Precio</th>
+                    <th class="py-3 px-4 font-label text-label-md uppercase" data-design-text-token="label-md">Existencias</th>
+                    <th class="py-3 px-4 font-label text-label-md uppercase" data-design-text-token="label-md">Estado</th>
+                    <th class="py-3 pl-4 text-right font-label text-label-md uppercase" data-design-text-token="label-md">Acción</th>
+                  </tr>
+                </thead>
+                <tbody id="inventory-body" class="divide-y divide-light-outline-variant/40">
+                </tbody>
+              </table>
+            </div>
+            <p id="inventory-feedback" class="font-body text-body-sm text-light-on-surface-variant" role="status" aria-live="polite"></p>
+          </section>
+
+          <section id="excel-sync">
+              <span class="material-symbols-outlined sheet-icon" aria-hidden="true">table_view</span>
+              <strong class="eyebrow">Carga masiva</strong>
+              <h2>Inventario con Excel</h2>
+              <p>Usa un SKU por variante. En productos existentes solo se actualizan el precio base en dólares y las existencias totales.</p>
+              <label id="xlsx-drop">
+                <input type="file" id="xlsx-file" accept=".xlsx,.csv">
+                <span class="material-symbols-outlined" aria-hidden="true">upload_file</span>
+                <b id="xlsx-name">Arrastra o elige tu archivo</b>
+                <span>Formato .xlsx o .csv · Hasta 5 MB</span>
+              </label>
+              <div class="sheet-tools">
+                <a download href="./assets/Plantilla-Telmovil.xlsx"><span class="material-symbols-outlined">download</span>Plantilla</a>
+                <button type="button" id="xlsx-export"><span class="material-symbols-outlined">upload</span>Exportar</button>
+              </div>
+              <div class="sheet-footer">
+                <span id="xlsx-count">Cargando…</span>
+                <button type="button" id="xlsx-review">Revisar Excel <span class="material-symbols-outlined">fact_check</span></button>
+              </div>
+            </section>
+            <section class="sheet-results">
+              <p id="xlsx-message" role="status"></p>
+              <div class="overflow-auto max-h-64"><table class="w-full text-left text-sm"><tbody id="xlsx-preview"></tbody></table></div>
+              <button hidden type="button" id="xlsx-confirm">Confirmar importación</button>
+            </section></div>
+
           <!-- Upload Product + Promotions Two-Column Panel -->
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
 
@@ -177,6 +253,8 @@
 
               <form id="product-upload-form" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div class="sm:col-span-2 flex flex-col gap-1.5">
+                  <label for="prod-sku" class="font-label text-label-md">SKU (opcional)</label>
+                  <input id="prod-sku" maxlength="64" pattern="[a-zA-Z0-9][a-zA-Z0-9._\-]{0,63}" placeholder="Se genera si lo dejas vacío" class="rounded-md border-light-outline-variant mb-3">
                   <label for="prod-name" class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Nombre del producto</label>
                   <input id="prod-name" type="text" required placeholder="Ej.: Telmovil Speaker Mini" class="rounded-md border border-light-outline-variant bg-light-surface-container-low px-3.5 py-2.5 font-body text-body-md text-light-on-surface focus:border-light-primary focus:ring-light-primary">
                 </div>
@@ -298,46 +376,6 @@
 
           </div>
 
-          <!-- Inventory & Pricing Table -->
-          <section id="inventory" class="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/50 p-6 md:p-7 flex flex-col gap-5">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div>
-                <h2 class="font-headline text-headline-sm uppercase text-light-on-surface" data-design-text-token="headline-sm">INVENTARIO DE PRODUCTOS</h2>
-                <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Actualiza existencias, cambia la visibilidad, asigna descuentos o elimina productos.</p>
-              </div>
-              <div class="flex flex-wrap items-center gap-2">
-                <button type="button" data-status-filter="all" class="inv-filter rounded-full bg-on-lime-accent text-light-surface-container-lowest px-3.5 py-1.5 font-label text-label-md">
-                  <span data-design-text-token="label-md">Todos</span>
-                </button>
-                <button type="button" data-status-filter="Published" class="inv-filter rounded-full bg-light-surface-container-low border border-light-outline-variant text-light-on-surface-variant px-3.5 py-1.5 font-label text-label-md">
-                  <span data-design-text-token="label-md">Publicado</span>
-                </button>
-                <button type="button" data-status-filter="Promo" class="inv-filter rounded-full bg-light-surface-container-low border border-light-outline-variant text-light-on-surface-variant px-3.5 py-1.5 font-label text-label-md">
-                  <span data-design-text-token="label-md">En promoci&oacute;n</span>
-                </button>
-              </div>
-            </div>
-
-            <div class="overflow-x-auto">
-              <table class="w-full text-left border-collapse">
-                <thead>
-                  <tr class="border-b border-light-outline-variant/60 text-light-on-surface-variant">
-                    <th class="py-3 pr-4 font-label text-label-md uppercase" data-design-text-token="label-md">Producto</th>
-                    <th class="py-3 px-4 font-label text-label-md uppercase" data-design-text-token="label-md">Categor&iacute;a</th>
-                    <th class="py-3 px-4 font-label text-label-md uppercase" data-design-text-token="label-md">Precio</th>
-                    <th class="py-3 px-4 font-label text-label-md uppercase" data-design-text-token="label-md">Existencias</th>
-                    <th class="py-3 px-4 font-label text-label-md uppercase" data-design-text-token="label-md">Promoci&oacute;n</th>
-                    <th class="py-3 px-4 font-label text-label-md uppercase" data-design-text-token="label-md">Estado</th>
-                    <th class="py-3 pl-4 text-right font-label text-label-md uppercase" data-design-text-token="label-md">Acciones</th>
-                  </tr>
-                </thead>
-                <tbody id="inventory-body" class="divide-y divide-light-outline-variant/40">
-                </tbody>
-              </table>
-            </div>
-            <p id="inventory-feedback" class="font-body text-body-sm text-light-on-surface-variant" role="status" aria-live="polite"></p>
-          </section>
-
           <section id="store-orders-panel" class="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/50 p-6 md:p-7 flex flex-col gap-5">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -372,6 +410,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./supabase-client.js"></script>
+  <script src="./assets/accesorios.js"></script>
   <script src="./products.js"></script>
   <script data-stitch-original-script="7cb993359e2155aa===../../images/product_dock_hub.jpg">
     (function () {
@@ -388,6 +427,7 @@
 
       function updateKPIs() {
         const rows = document.querySelectorAll('.inv-row');
+        document.getElementById('xlsx-count').textContent = rows.length + (rows.length === 1 ? ' producto listo' : ' productos listos');
         if (kpiProducts) kpiProducts.textContent = String(rows.length);
         const activePromos = document.querySelectorAll('.inv-row[data-promo="true"]').length;
         if (kpiPromos) kpiPromos.textContent = String(activePromos);
@@ -401,7 +441,15 @@
 
       function bindRowEvents(row) {
         const promoSelect = row.querySelector('.product-promotion-select');
-        if (promoSelect) promoSelect.addEventListener('change', async () => {
+        const applyPromo = row.querySelector('.apply-promo');
+        function syncPromoButton() {
+          applyPromo.disabled = promoSelect.value === row.dataset.promotionId;
+          applyPromo.textContent = !promoSelect.value && row.dataset.promotionId ? 'Quitar promoción' : 'Aplicar promoción';
+        }
+        promoSelect.addEventListener('change', syncPromoButton);
+        syncPromoButton();
+        applyPromo.addEventListener('click', async () => {
+          applyPromo.disabled = true;
           const feedback = document.getElementById('inventory-feedback');
           promoSelect.disabled = true;
           try {
@@ -414,7 +462,7 @@
           } catch (error) {
             if (feedback) feedback.textContent = error.message || 'No se pudo asignar la promoción.';
             promoSelect.value = row.dataset.promotionId || '';
-          } finally { promoSelect.disabled = false; }
+          } finally { promoSelect.disabled = false; syncPromoButton(); }
         });
 
         const statusBtn = row.querySelector('.status-pill');
@@ -477,7 +525,7 @@
         if (!tbody || tbody.querySelector('.inv-row') || tbody.querySelector('[data-empty-inventory]')) return;
         const row = document.createElement('tr');
         row.setAttribute('data-empty-inventory', '');
-        row.innerHTML = '<td colspan="7" class="py-8 text-center font-body text-body-sm text-light-on-surface-variant">Aún no hay productos guardados. Publica uno desde “Cargar nuevo producto”.</td>';
+        row.innerHTML = '<td colspan="5" class="py-8 text-center font-body text-body-sm text-light-on-surface-variant">Aún no hay productos guardados. Publica uno desde “Cargar nuevo producto”.</td>';
         tbody.append(row);
       }
 
@@ -502,13 +550,12 @@
           <td class="py-3.5 pr-4"><div class="flex items-center gap-3">
             <img src="${safeImage}" alt="${safeName}" class="w-11 h-11 rounded-md object-cover bg-light-surface-container-low shrink-0" />
             <div><p class="font-body text-title-sm text-light-on-surface" data-design-text-token="title-sm">${safeName}</p>
-            <p class="font-mono text-mono-sm text-light-on-surface-variant" data-design-text-token="mono-sm">${safeCode}</p></div>
+            <p class="font-mono text-mono-sm text-light-on-surface-variant" data-design-text-token="mono-sm">${safeCode} · ${safeCategory}</p></div>
           </div></td>
-          <td class="py-3.5 px-4 font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">${safeCategory}</td>
           <td class="py-3.5 px-4 font-headline text-title-sm tabular-nums text-light-on-surface" data-design-text-token="title-sm">$${safePrice}</td>
-          <td class="py-3.5 px-4"><div class="flex items-center gap-2"><input type="number" min="0" step="1" value="${Number(product.stock) || 0}" aria-label="Cantidad de ${safeName}" class="stock-input w-20 rounded-md border border-light-outline-variant bg-light-surface-container-low px-2 py-1.5 font-body text-body-sm tabular-nums text-light-on-surface"><button type="button" class="save-stock-btn rounded-full bg-light-surface-container px-3 py-1.5 font-label text-label-sm text-light-on-surface hover:bg-lime-accent">Actualizar</button></div></td>
-          <td class="py-3.5 px-4"><select aria-label="Promoción para ${safeName}" class="product-promotion-select max-w-44 rounded-md border border-light-outline-variant bg-light-surface-container-low px-2 py-1.5 font-body text-body-sm"><option value="">Sin promoción</option>${availablePromotions.map((promo) => `<option value="${window.TelmovilCatalog.escapeHtml(promo.id)}" ${promo.id === product.promotionId ? 'selected' : ''} ${promo.is_active ? '' : 'disabled'}>${window.TelmovilCatalog.escapeHtml(promo.code)} · ${promo.type === 'percent' ? `${Number(promo.value)}%` : `$${Number(promo.value).toFixed(2)}`}${promo.is_active ? '' : ' (En pausa)'}</option>`).join('')}</select></td>
-          <td class="py-3.5 px-4"><button type="button" class="status-pill rounded-full bg-light-surface-container-high text-light-primary px-3 py-1 font-label text-label-md"><span data-design-text-token="label-md">Publicado</span></button></td>
+          <td class="py-3.5 px-4"><div class="flex items-center gap-2"><input type="number" min="0" step="1" value="${Number(product.stock) || 0}" aria-label="Cantidad de ${safeName}" class="stock-input w-20 rounded-md border border-light-outline-variant bg-light-surface-container-low px-2 py-1.5 font-body text-body-sm tabular-nums text-light-on-surface"><button type="button" class="save-stock-btn rounded-full bg-light-surface-container px-3 py-1.5 font-label text-label-sm text-light-on-surface hover:bg-lime-accent" title="Actualizar existencias">OK</button></div></td>
+
+          <td class="py-3.5 px-4"><button type="button" class="status-pill rounded-full bg-light-surface-container-high text-light-primary px-3 py-1 font-label text-label-md"><span data-design-text-token="label-md">Publicado</span></button><div class="promo-picker"><select aria-label="Promoción para ${safeName}" class="product-promotion-select max-w-44 rounded-md border border-light-outline-variant bg-light-surface-container-low px-2 py-1.5 font-body text-body-sm"><option value="">Sin promoción</option>${availablePromotions.map((promo) => `<option value="${window.TelmovilCatalog.escapeHtml(promo.id)}" ${promo.id === product.promotionId ? 'selected' : ''} ${promo.is_active ? '' : 'disabled'}>${window.TelmovilCatalog.escapeHtml(promo.code)} · ${promo.type === 'percent' ? `${Number(promo.value)}%` : `$${Number(promo.value).toFixed(2)}`}${promo.is_active ? '' : ' (En pausa)'}</option>`).join('')}</select><button type="button" class="apply-promo">Aplicar promoción</button></div></td>
           <td class="py-3.5 pl-4 text-right"><button type="button" aria-label="Eliminar ${safeName}" class="delete-row-btn inline-flex items-center justify-center w-8 h-8 rounded-full text-light-on-surface-variant hover:bg-light-error-container hover:text-light-on-error-container"><span class="material-symbols-outlined text-title-sm" aria-hidden="true">delete</span></button></td>`;
         tbody.prepend(tr);
         bindRowEvents(tr);
@@ -531,7 +578,8 @@
           return loadedProducts;
         } catch (error) {
           console.error('No se pudo cargar el catálogo de Supabase.', error);
-          const feedback = document.getElementById('upload-feedback');
+          document.getElementById('xlsx-count').textContent = 'Sin conexión';
+          const feedback = document.getElementById('inventory-feedback');
           if (feedback) feedback.textContent = 'No se pudo conectar con el catálogo. Configura las tablas y políticas de Supabase.';
           showEmptyInventory();
           return [];
@@ -574,6 +622,27 @@
         });
       });
 
+      const category = document.getElementById('prod-category');
+      const accessories = document.createElement('optgroup');
+      accessories.label = 'Accesorios';
+      const accessoryNames = Object.values(window.TelmovilAccessories);
+      accessoryNames.forEach(name => accessories.append(new Option(name, name)));
+      category.append(accessories);
+      const description = document.getElementById('prod-description');
+      const defaultHint = description.placeholder;
+      function updateFields() {
+        const accessory = accessoryNames.includes(category.value);
+        for (const id of ['prod-ram', 'prod-storage', 'prod-processor']) {
+          const input = document.getElementById(id);
+          input.parentElement.style.display = accessory ? 'none' : '';
+          input.disabled = accessory;
+        }
+        description.placeholder = accessory
+          ? 'Indica modelos compatibles, tamaño, color, material o potencia. Ej.: Apple Watch 44 mm, silicona negra.'
+          : defaultHint;
+      }
+      category.addEventListener('change', updateFields);
+      updateFields();
       if (form && tbody) {
         form.addEventListener('submit', async (e) => {
           e.preventDefault();
@@ -590,15 +659,16 @@
             const file = document.getElementById('prod-image').files[0];
             const image = await window.TelmovilCatalog.prepareImage(file) || window.TelmovilCatalog.fallbackImage(cat);
             const product = {
+              sku: document.getElementById('prod-sku').value.trim().toUpperCase(),
               name,
               category: cat,
               categoryKey: window.TelmovilCatalog.categoryKey(cat),
               price,
               stock,
               description: document.getElementById('prod-description').value.trim(),
-              ram: document.getElementById('prod-ram').value.trim(),
-              storageCapacity: document.getElementById('prod-storage').value.trim(),
-              processor: document.getElementById('prod-processor').value.trim(),
+              ram: accessoryNames.includes(cat) ? '' : document.getElementById('prod-ram').value.trim(),
+              storageCapacity: accessoryNames.includes(cat) ? '' : document.getElementById('prod-storage').value.trim(),
+              processor: accessoryNames.includes(cat) ? '' : document.getElementById('prod-processor').value.trim(),
               image
             };
             const savedProduct = await window.TelmovilCatalog.saveProduct(product);
@@ -606,6 +676,7 @@
             addProductRow(savedProduct);
             updateKPIs();
             form.reset();
+            updateFields();
             if (feedback) feedback.textContent = 'Producto publicado y visible en la tienda.';
           } catch (error) {
             if (feedback) feedback.textContent = error.message || 'No se pudo guardar el producto. Int\u00e9ntalo de nuevo.';
@@ -621,6 +692,8 @@
   <script src="./admin-auth.js"></script>
   <script src="./admin-access.js"></script>
   <script src="./orders-admin.js"></script>
+  <script src="./assets/exceljs.min.js"></script>
+  <script src="./assets/inventario.js"></script>
   <script src="./admin-promotions.js"></script>
   <script src="./app.js"></script>
 </body></html>
